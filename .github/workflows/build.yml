@@ -1,0 +1,102 @@
+name: Build APK e IPA
+
+on:
+  push:
+    branches: [tatame]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+      - name: Compilar APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk Tatame.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tatame-android
+          path: Tatame.apk
+
+  ios:
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios
+        env:
+          CI: 1
+      - name: Compilar IPA (sem assinatura)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Tatame.xcworkspace -scheme Tatame -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 200
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Tatame.app Payload/
+          zip -qry ../Tatame-sem-assinatura.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tatame-ios
+          path: Tatame-sem-assinatura.ipa
+
+  release:
+    needs: [android, ios]
+    if: always() && (needs.android.result == 'success' || needs.ios.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tatame-build-${{ github.run_number }}
+          name: Tatame build ${{ github.run_number }}
+          prerelease: true
+          files: |
+            Tatame.apk
+            Tatame-sem-assinatura.ipa
+          fail_on_unmatched_files: false
+          body: |
+            **Android:** baixe `Tatame.apk` no celular e abra para instalar (permita "instalar apps desconhecidos").
+            **iPhone:** `Tatame-sem-assinatura.ipa` precisa ser instalado com Sideloadly ou AltStore usando seu Apple ID.

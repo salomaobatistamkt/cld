@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInRight, ZoomIn } from 'react-native-reanimated';
 import { Hanko } from '../components/deco';
+import { LottieAnim } from '../components/LottieAnim';
 import { Appear, Button, Card, Chip, Field, IconButton, PressableScale, Screen, SectionLabel, Sheet, Stepper, EASE } from '../components/ui';
 import { KIND_ICON, KINDS, SITUATIONS, SITUATION_META, Situation, TECHNIQUES, TECH_BY_ID } from '../data/techniques';
 import { WEEKDAYS_SHORT, addDays, formatLong, formatMinutes, fromKey, toKey, weekKey } from '../lib/dates';
@@ -175,7 +176,7 @@ export function ComporScreen({ sessionId, date, minutes }: { sessionId?: string;
       {saved ? (
         <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(7,6,5,0.85)', alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
           <Animated.View entering={ZoomIn.duration(380).easing(EASE)}>
-            <Hanko icon="checkmark" size={120} rotate={-8} />
+            <LottieAnim name="carimbo" size={170} fallback={<Hanko icon="checkmark" size={120} rotate={-8} />} />
           </Animated.View>
           <Text style={type.h2}>Treino registrado</Text>
         </Animated.View>

@@ -10,7 +10,7 @@ canvas{display:block}
 #ui{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 12px;background:linear-gradient(transparent,rgba(233,224,204,.95) 40%);pointer-events:none}
 #cap{color:#1d1a17;font-size:15px;font-weight:600;line-height:1.3;min-height:20px}
 #dots{display:flex;gap:5px;margin-top:7px}#dots i{width:7px;height:7px;border-radius:2px;background:#c9bea6;transition:all .35s}#dots i.on{width:20px;background:#b8321f}
-#pause{position:absolute;top:10px;right:12px;color:#1d1a17;font:600 12px sans-serif;letter-spacing:1px;opacity:0;transition:opacity .25s;pointer-events:none}
+#pause{position:absolute;top:10px;right:12px;color:#1d1a17;font:600 12px sans-serif;letter-spacing:1px;opacity:0;pointer-events:none}
 #hint{position:absolute;top:10px;left:12px;color:#7a6f5c;font:600 11px sans-serif;letter-spacing:.5px;pointer-events:none}`;
 
 

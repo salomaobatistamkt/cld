@@ -6,6 +6,7 @@
  * Ângulos em graus. Arrastar gira 360°, pinça aproxima, toque pausa.
  */
 import * as THREE from 'three';
+import { animate, stagger } from 'motion';
 
 const D = THREE.MathUtils.degToRad;
 const PAPER = 0xe9e0cc;
@@ -139,15 +140,28 @@ function apply(F, P) {
   F.shadow.position.x = P.pos.x;
   F.shadow.position.z = P.pos.z;
 }
+// Atraso de cada articulação na transição (fração do tempo): o quadril lidera, as pontas seguem.
+// Gera sobreposição e acompanhamento (overlap / follow-through), como em animação profissional.
+const LAG = { spine: 0.04, chest: 0.08, neck: 0.12, head: 0.15, shL: 0.1, shR: 0.1, elL: 0.15, elR: 0.15, hdL: 0.2, hdR: 0.2, hipL: 0.05, hipR: 0.05, knL: 0.1, knR: 0.1, ftL: 0.16, ftR: 0.16 };
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// leve preparação e assentamento no centro do corpo (anticipation)
+const easeBack = (t) => {
+  const c1 = 0.9;
+  const c2 = c1 * 1.525;
+  return t < 0.5 ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2 : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2;
+};
 function blend(P, Q, t) {
-  const o = { pos: P.pos.clone().lerp(Q.pos, t), rot: P.rot.clone().slerp(Q.rot, t), j: {} };
-  for (const k of JOINTS) o.j[k] = P.j[k].clone().slerp(Q.j[k], t);
+  const tb = easeBack(t);
+  const o = { pos: P.pos.clone().lerp(Q.pos, tb), rot: P.rot.clone().slerp(Q.rot, easeIO(t)), j: {} };
+  for (const k of JOINTS) {
+    const d = LAG[k] || 0;
+    const tj = easeIO(Math.min(1, Math.max(0, (t - d) / (1 - d))));
+    o.j[k] = P.j[k].clone().slerp(Q.j[k], tj);
+  }
   return o;
 }
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
 const TECH = window.TECH || { frames: [{ label: '', a: STAND, b: { pos: [0.8, 0.95, 0] } }] };
-const frames = TECH.frames.map((f) => ({ label: f.label, hold: f.hold ?? 0.9, move: f.move ?? 1.1, a: compile(f.a), b: compile(f.b) }));
+const frames = TECH.frames.map((f, i, arr) => ({ label: f.label, hold: f.hold ?? (i === arr.length - 1 ? 1.8 : 0.75), move: f.move ?? 1.3, a: compile(f.a), b: compile(f.b) }));
 
 // ---------- câmera 360 ----------
 let az = D(TECH.az ?? 35);
@@ -213,13 +227,18 @@ const pauseEl = document.getElementById('pause');
 let paused = false;
 function togglePause() {
   paused = !paused;
-  pauseEl.style.opacity = paused ? 1 : 0;
+  animate(pauseEl, { opacity: paused ? 1 : 0, transform: paused ? ['scale(0.9)', 'scale(1)'] : 'scale(1)' }, { duration: 0.25, ease: EASE });
 }
 frames.forEach(() => dots.appendChild(document.createElement('i')));
+// Legenda e passos animados com Motion (motion.dev): troca suave, sem cortes.
+const EASE = [0.22, 1, 0.36, 1];
 function setCaption(i) {
   cap.textContent = `${i + 1}. ${frames[i].label}`;
+  animate(cap, { opacity: [0, 1], transform: ['translateY(8px)', 'translateY(0px)'] }, { duration: 0.5, ease: EASE });
   [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+  animate(dots.children[i], { transform: ['scaleX(0.4)', 'scaleX(1)'] }, { duration: 0.45, ease: EASE });
 }
+animate([...document.querySelectorAll('#hint, #ui')], { opacity: [0, 1] }, { duration: 0.6, delay: stagger(0.15), ease: EASE });
 window.goto = (i) => {
   cur = i;
   phase = 0;
@@ -252,7 +271,16 @@ function tick(now) {
 }
 // avanço manual (para gravar vídeo quadro a quadro)
 window.step = (dt) => frame(dt);
+let clock = 0;
+const _bq = new THREE.Quaternion();
+const _ax = new THREE.Vector3(1, 0, 0);
+function breathe(F, t, off) {
+  const b = Math.sin((t + off) * ((2 * Math.PI) / 3.6));
+  F.bones.chest.quaternion.multiply(_bq.setFromAxisAngle(_ax, b * 0.012));
+  F.bones.neck.quaternion.multiply(_bq.setFromAxisAngle(_ax, -b * 0.008));
+}
 function frame(dt) {
+  clock += dt;
   const speed = window.SPEED || 1;
   if (!paused) phase += dt * speed;
   const f = frames[cur];
@@ -261,9 +289,8 @@ function frame(dt) {
   let pb = f.b;
   if (phase > f.hold) {
     const t = Math.min(1, (phase - f.hold) / f.move);
-    const e = ease(t);
-    pa = blend(f.a, nxt.a, e);
-    pb = blend(f.b, nxt.b, e);
+    pa = blend(f.a, nxt.a, t);
+    pb = blend(f.b, nxt.b, t);
     if (t >= 1) {
       cur = (cur + 1) % frames.length;
       phase = cur === 0 ? -0.8 : 0; // pausa antes de repetir
@@ -274,6 +301,8 @@ function frame(dt) {
   }
   apply(A, pa);
   apply(B, pb);
+  breathe(A, clock, 0);
+  breathe(B, clock, 1.3);
 
   if (!dragging) {
     idle += dt;

@@ -7,6 +7,7 @@ import { BackHandler, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInRight } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Logo } from './src/components/Logo';
+import { LottieAnim } from './src/components/LottieAnim';
 import { Tab, TabBar } from './src/components/TabBar';
 import { NavCtx, Route } from './src/lib/nav';
 import { StoreProvider, useStore } from './src/lib/store';
@@ -66,7 +67,12 @@ function TabView({ tab }: { tab: Tab }) {
 function Splash() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 22 }}>
-      <Logo size={150} fast />
+      <View style={{ width: 210, height: 210, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute' }}>
+          <LottieAnim name="enso" size={210} loop />
+        </View>
+        <Logo size={130} fast />
+      </View>
       <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.text }}>Mangekyou Jiu-Jitsu</Text>
     </View>
   );

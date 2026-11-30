@@ -61,6 +61,7 @@ const shadowTex = canvasTex((g, s) => {
 
 // ---------- figura: corpo humano real (MakeHuman, CC0) com esqueleto ----------
 import HUMAN from './data/human.json';
+import { MAP, eulerQ, solvePose } from './rig.js';
 
 function b64(str, Type) {
   const bin = atob(str);
@@ -90,9 +91,6 @@ function inkMaterial(color, edge) {
   };
   return m;
 }
-
-// nomes das articulações da pose → ossos
-const MAP = { spine: 'spine', chest: 'chest', neck: 'neck', head: 'head', shL: 'armL', elL: 'foreL', hdL: 'handL', shR: 'armR', elR: 'foreR', hdR: 'handR', hipL: 'thighL', knL: 'shinL', ftL: 'footL', hipR: 'thighR', knR: 'shinR', ftR: 'footR' };
 
 function makeFigure(color, edge) {
   const bones = {};
@@ -127,10 +125,9 @@ const B = makeFigure(0xc8402a, 0x4e1008); // quem defende: vermelho shu
 const JOINTS = Object.keys(MAP);
 const STAND = { pos: [0, 0.89, 0], rot: [0, 0, 0] };
 
-function toQ(e) {
-  return new THREE.Quaternion().setFromEuler(new THREE.Euler(D(e?.[0] || 0), D(e?.[1] || 0), D(e?.[2] || 0), 'YXZ'));
-}
+const toQ = (e) => eulerQ(THREE, e);
 function compile(p) {
+  if (p.ik) p = solvePose(THREE, HUMAN, p);
   const out = { pos: new THREE.Vector3(...(p.pos || STAND.pos)), rot: toQ(p.rot), j: {} };
   for (const k of JOINTS) out.j[k] = toQ(p[k]);
   return out;
@@ -250,6 +247,12 @@ resize();
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  frame(dt);
+  if (!window.MANUAL) requestAnimationFrame(tick);
+}
+// avanço manual (para gravar vídeo quadro a quadro)
+window.step = (dt) => frame(dt);
+function frame(dt) {
   const speed = window.SPEED || 1;
   if (!paused) phase += dt * speed;
   const f = frames[cur];
@@ -276,12 +279,11 @@ function tick(now) {
     idle += dt;
     az += vAz;
     vAz *= 0.94;
-    if (idle > 2.5 && Math.abs(vAz) < 0.002 && !window.NO_SPIN) az += dt * 0.25; // giro lento automático
+    if (idle > 2.5 && Math.abs(vAz) < 0.002 && !window.NO_SPIN) az += dt * (window.SPIN || 0.25); // giro lento automático
   }
   camera.position.set(target.x + dist * Math.cos(el) * Math.sin(az), target.y + dist * Math.sin(el), target.z + dist * Math.cos(el) * Math.cos(az));
   camera.lookAt(target);
   renderer.render(scene, camera);
-  requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
 

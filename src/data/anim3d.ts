@@ -8,7 +8,12 @@
  *  - rot do quadril (ordem YXZ): deitado de costas = [-90, 0, 0] (cabeça para -Z)
  */
 export type V3 = [number, number, number];
+export interface IKTarget {
+  t: V3;
+  pole?: V3;
+}
 export interface Pose {
+  ik?: Partial<Record<'handL' | 'handR' | 'footL' | 'footR', IKTarget>>;
   pos?: V3;
   rot?: V3;
   spine?: V3;
@@ -49,27 +54,14 @@ export interface TechAnim {
 
 export const STAND: Pose = { pos: [0, 0.95, 0], shL: [0, 0, 8], shR: [0, 0, -8], elL: [-10, 0, 0], elR: [-10, 0, 0] };
 
-// ---------- poses-base ----------
-/** Ajoelhado na guarda, olhando para -Z (na direção da cabeça de quem está por baixo). */
-const KNEEL: Pose = { pos: [0, 0.54, 0.62], rot: [0, 180, 0], hipL: [-8, 0, 10], hipR: [-8, 0, -10], knL: [95, 0, 0], knR: [95, 0, 0], ftL: [-60, 0, 0], ftR: [-60, 0, 0], spine: [8, 0, 0] };
-/** De costas no chão, pernas na direção +Z. */
-const BACK: Pose = { pos: [0, 0.14, 0.25], rot: [-90, 0, 0] };
+// Cada técnica: arquivos JSON em src/data/anim3d/<id>.aplicar.json e <id>.defender.json
+import armlockAplicar from './anim3d/armlock-guarda.aplicar.json';
+import armlockDefender from './anim3d/armlock-guarda.defender.json';
 
 export const ANIMS: Record<string, TechAnim> = {
   'armlock-guarda': {
-    defesaTitulo: 'Empilhar e puxar o braço',
-    aplicar: {
-      az: 70,
-      el: 20,
-      target: [0, 0.35, 0.3],
-      frames: [
-        {
-          label: 'Guarda fechada: segure o braço dele',
-          a: { ...BACK, hipL: [-55, 0, 32], hipR: [-55, 0, -32], knL: [105, 0, 0], knR: [105, 0, 0], shL: [-60, 0, 20], elL: [-60, 0, 0], shR: [-75, 0, -5], elR: [-40, 0, 0] },
-          b: { ...KNEEL, shL: [-55, 0, 12], elL: [-25, 0, 0], shR: [-60, 0, -12], elR: [-20, 0, 0] },
-        },
-      ],
-    },
-    defender: { frames: [] },
+    defesaTitulo: 'Empilhar e tirar o braço',
+    aplicar: armlockAplicar as Anim,
+    defender: armlockDefender as Anim,
   },
 };

@@ -7,6 +7,8 @@ import { Hanko } from '../components/deco';
 import { TechRow } from '../components/TechRow';
 import { Accordion, Appear, BeltBadge, Button, Card, Chip, ChipRow, Field, PressableScale, ProgressBar, Screen, SectionLabel, Sheet, EASE } from '../components/ui';
 import { VideoPlayer, watchUrl } from '../components/VideoPlayer';
+import { Anim3D } from '../components/Anim3D';
+import { ANIMS } from '../data/anim3d';
 import { IDEA_GROUPS, PATHS, RULES, RuleStatus } from '../data/content';
 import { KINDS, KIND_ICON, SITUATIONS, TECH_BY_ID, Technique, arrivesFrom, leadsTo, youtubeSearchUrl } from '../data/techniques';
 import { VIDEOS } from '../data/videos';
@@ -59,6 +61,15 @@ export function TechniqueScreen({ id }: { id: string }) {
         <BeltBadge belt={t.belt} size="md" />
         <Text style={type.small}>A partir da faixa {beltColors[t.belt].label.toLowerCase()}</Text>
       </View>
+
+      {ANIMS[id] ? (
+        <Appear index={1}>
+          <SectionLabel>Animação 3D</SectionLabel>
+          <View style={{ marginTop: space.sm }}>
+            <Anim3D anim={ANIMS[id]} />
+          </View>
+        </Appear>
+      ) : null}
 
       {v ? (
         <Appear index={1}>

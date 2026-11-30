@@ -39,6 +39,33 @@ export const SITUATIONS: Record<Situation, string> = {
   DE: 'Fugas e defesas',
 };
 
+/** Ícone e descrição curta de cada posição, para os blocos de categoria. */
+export const SITUATION_META: Record<Situation, { icon: string; hint: string }> = {
+  EP: { icon: 'body', hint: 'Quedas e pegadas' },
+  GF: { icon: 'lock-closed', hint: 'Por baixo, pernas fechadas' },
+  GA: { icon: 'git-branch', hint: 'Ganchos, pés e pegadas' },
+  MG: { icon: 'contrast', hint: 'Uma perna presa' },
+  PA: { icon: 'arrow-redo', hint: 'Passar a guarda' },
+  CQ: { icon: 'swap-horizontal', hint: 'Por cima, de lado' },
+  JB: { icon: 'trending-down', hint: 'Joelho sobre o tronco' },
+  MO: { icon: 'triangle', hint: 'Sentado sobre o tronco' },
+  CO: { icon: 'person', hint: 'Ganchos e pegadas' },
+  PN: { icon: 'footsteps', hint: 'Chaves de pé e joelho' },
+  DE: { icon: 'shield', hint: 'Sair das piores posições' },
+};
+
+export const KIND_ICON: Record<Kind, string> = {
+  fundamento: 'school',
+  queda: 'arrow-down-circle',
+  controle: 'lock-closed',
+  raspagem: 'sync',
+  passagem: 'arrow-redo',
+  finalizacao: 'flash',
+  transicao: 'shuffle',
+  fuga: 'exit',
+  defesa: 'shield-checkmark',
+};
+
 export const KINDS: Record<Kind, string> = {
   fundamento: 'Fundamento',
   queda: 'Queda',

@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Tatame",
-    "slug": "tatame",
+    "name": "Mangekyou Jiu-Jitsu",
+    "slug": "mangekyou-jiu-jitsu",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0E0F12",
     "splash": {
-      "backgroundColor": "#0E0F12",
+      "backgroundColor": "#0B0A08",
       "resizeMode": "contain",
       "image": "./assets/splash-icon.png"
     },
@@ -22,15 +22,28 @@
     "android": {
       "package": "com.salomao.tatame",
       "adaptiveIcon": {
-        "backgroundColor": "#0E0F12",
+        "backgroundColor": "#0B0A08",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["VIBRATE", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "WAKE_LOCK"],
+      "permissions": [
+        "VIBRATE",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "WAKE_LOCK"
+      ],
       "predictiveBackGestureEnabled": false
     },
-    "plugins": [["expo-notifications", { "color": "#E8B43A" }]],
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#D2452F"
+        }
+      ],
+      "expo-font"
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     }

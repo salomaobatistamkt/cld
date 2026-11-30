@@ -1,20 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Hanko } from '../components/deco';
 import { TechRow } from '../components/TechRow';
-import { Accordion, BeltBadge, Button, Card, Chip, ChipRow, Field, ProgressBar, Screen, SectionLabel, Sheet } from '../components/ui';
+import { Accordion, Appear, BeltBadge, Button, Card, Chip, ChipRow, Field, PressableScale, ProgressBar, Screen, SectionLabel, Sheet, EASE } from '../components/ui';
+import { VideoPlayer, watchUrl } from '../components/VideoPlayer';
 import { IDEA_GROUPS, PATHS, RULES, RuleStatus } from '../data/content';
-import { KINDS, SITUATIONS, TECH_BY_ID, arrivesFrom, leadsTo, youtubeSearchUrl } from '../data/techniques';
+import { KINDS, KIND_ICON, SITUATIONS, TECH_BY_ID, Technique, arrivesFrom, leadsTo, youtubeSearchUrl } from '../data/techniques';
+import { VIDEOS } from '../data/videos';
 import { useNav } from '../lib/nav';
 import { attemptTotals, progressLevel } from '../lib/stats';
 import { newId, useStore } from '../lib/store';
-import { BELTS, Belt, beltColors, colors, space, type } from '../theme';
+import { BELTS, Belt, beltColors, colors, fonts, radius, space, type } from '../theme';
 
 const STEPS = [
-  { key: 'studied' as const, label: 'Estudei', hint: 'Vi o vídeo e entendi os detalhes', icon: 'eye-outline' as const },
-  { key: 'drilled' as const, label: 'Fiz drill', hint: 'Repeti com um parceiro', icon: 'repeat-outline' as const },
-  { key: 'tried' as const, label: 'Tentei no rola', hint: 'Usei num treino de verdade', icon: 'flash-outline' as const },
+  { key: 'studied' as const, label: 'Estudei', hint: 'Vi o vídeo e entendi os detalhes', icon: 'eye' as const },
+  { key: 'drilled' as const, label: 'Fiz drill', hint: 'Repeti com um parceiro', icon: 'repeat' as const },
+  { key: 'tried' as const, label: 'Tentei no rola', hint: 'Usei num treino de verdade', icon: 'flash' as const },
 ];
 
 export function TechniqueScreen({ id }: { id: string }) {
@@ -28,66 +32,83 @@ export function TechniqueScreen({ id }: { id: string }) {
   const totals = attemptTotals(state.sessions)[id];
   const next = leadsTo(id);
   const from = arrivesFrom(id);
+  const v = VIDEOS[id];
+  const url = v ? watchUrl(v) : youtubeSearchUrl(t);
 
   const saveVideo = (folderId: string) => {
     update((s) => ({
       ...s,
-      folders: s.folders.map((f) =>
-        f.id === folderId && !f.videos.some((v) => v.url === youtubeSearchUrl(t))
-          ? { ...f, videos: [...f.videos, { id: newId(), title: t.name, url: youtubeSearchUrl(t) }] }
-          : f,
-      ),
+      folders: s.folders.map((f) => (f.id === folderId && !f.videos.some((x) => x.url === url) ? { ...f, videos: [...f.videos, { id: newId(), title: t.name, url }] } : f)),
     }));
     setSaveOpen(false);
   };
 
   return (
-    <Screen title={t.name} subtitle={[t.nameEn, ...t.synonyms].join(' · ')} onBack={nav.pop}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <BeltBadge belt={t.belt} />
-        <Text style={type.small}>Faixa {beltColors[t.belt].label.toLowerCase()}</Text>
-        <Text style={type.small}>· {SITUATIONS[t.situation]}</Text>
-        <Text style={type.small}>· {KINDS[t.kind]}</Text>
+    <Screen
+      title={t.name}
+      eyebrow={`${SITUATIONS[t.situation]} · ${KINDS[t.kind]}`}
+      subtitle={[t.nameEn, ...t.synonyms].join(' · ')}
+      onBack={nav.pop}
+      right={
+        <PressableScale onPress={() => setProgress(id, { inGame: !p.inGame })} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: p.inGame ? colors.kinSoft : colors.surface2, borderWidth: 1, borderColor: p.inGame ? colors.kin : colors.border }} accessibilityLabel="Estudar no meu treino">
+          <Ionicons name={p.inGame ? 'bookmark' : 'bookmark-outline'} size={18} color={p.inGame ? colors.kin : colors.text} />
+        </PressableScale>
+      }
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <BeltBadge belt={t.belt} size="md" />
+        <Text style={type.small}>A partir da faixa {beltColors[t.belt].label.toLowerCase()}</Text>
       </View>
 
-      <Card style={{ gap: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Ionicons name="logo-youtube" size={28} color="#FF3B30" />
-          <View style={{ flex: 1 }}>
-            <Text style={type.h3}>Vídeos da técnica</Text>
-            <Text style={type.small}>Abre a busca no YouTube com os melhores tutoriais</Text>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button label="Assistir" icon="play" onPress={() => Linking.openURL(youtubeSearchUrl(t))} style={{ flex: 1 }} />
-          <Button label="Salvar" icon="bookmark-outline" variant="secondary" onPress={() => setSaveOpen(true)} />
-        </View>
-      </Card>
+      {v ? (
+        <Appear index={1}>
+          <VideoPlayer v={v} />
+        </Appear>
+      ) : (
+        <Card onPress={() => Linking.openURL(url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Ionicons name="logo-youtube" size={26} color="#FF4E45" />
+          <Text style={[type.body, { flex: 1 }]}>Ver vídeos desta técnica no YouTube</Text>
+          <Ionicons name="open-outline" size={18} color={colors.textDim} />
+        </Card>
+      )}
 
-      <SectionLabel right={<Text style={type.small}>{level}/3</Text>}>Etapas</SectionLabel>
-      <Card style={{ gap: 4 }}>
+      <SectionLabel right={<Text style={type.small}>{level}/3</Text>}>
+        Etapas
+      </SectionLabel>
+      <Card style={{ gap: 2 }}>
         <ProgressBar value={level / 3} />
         {STEPS.map((s) => {
           const on = !!p[s.key];
           return (
-            <Pressable key={s.key} onPress={() => setProgress(id, { [s.key]: !on })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-              <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? colors.accent : colors.textFaint} />
+            <Pressable key={s.key} onPress={() => setProgress(id, { [s.key]: !on })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 }}>
+              {on ? (
+                <Animated.View entering={ZoomIn.duration(380).easing(EASE)}>
+                  <Hanko icon={s.icon} size={38} />
+                </Animated.View>
+              ) : (
+                <View style={{ width: 38, height: 38, borderRadius: 7, borderWidth: 1.5, borderColor: colors.borderStrong, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={s.icon} size={18} color={colors.textFaint} />
+                </View>
+              )}
               <View style={{ flex: 1 }}>
-                <Text style={[type.body, { fontWeight: '600' }]}>{s.label}</Text>
+                <Text style={[type.bodyBold, on && { color: colors.text }]}>{s.label}</Text>
                 <Text style={type.small}>{s.hint}</Text>
               </View>
-              <Ionicons name={s.icon} size={18} color={colors.textDim} />
             </Pressable>
           );
         })}
       </Card>
 
-      <Button
-        label={p.inGame ? 'No meu jogo' : 'Adicionar ao meu jogo'}
-        icon={p.inGame ? 'star' : 'star-outline'}
-        variant={p.inGame ? 'secondary' : 'primary'}
-        onPress={() => setProgress(id, { inGame: !p.inGame })}
-      />
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Button
+          style={{ flex: 1 }}
+          label={p.inGame ? 'No meu treino' : 'Estudar no meu treino'}
+          icon={p.inGame ? 'bookmark' : 'bookmark-outline'}
+          variant={p.inGame ? 'secondary' : 'primary'}
+          onPress={() => setProgress(id, { inGame: !p.inGame })}
+        />
+        <Button label="Salvar" icon="albums-outline" variant="ghost" onPress={() => setSaveOpen(true)} />
+      </View>
 
       {totals ? (
         <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
@@ -97,33 +118,15 @@ export function TechniqueScreen({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      <Field label="Minhas anotações" multiline value={p.notes ?? ''} onChangeText={(v) => setProgress(id, { notes: v })} placeholder="Detalhes, pegadas, o que o professor corrigiu…" />
+      <Field label="Minhas anotações" multiline value={p.notes ?? ''} onChangeText={(x) => setProgress(id, { notes: x })} placeholder="Detalhes, pegadas, o que o professor corrigiu…" />
 
-      {next.length ? (
-        <>
-          <SectionLabel>Leva a</SectionLabel>
-          <Card style={{ paddingVertical: 0 }}>
-            {next.map((x) => (
-              <TechRow key={x.id} t={x} />
-            ))}
-          </Card>
-        </>
-      ) : null}
-      {from.length ? (
-        <>
-          <SectionLabel>Chega de</SectionLabel>
-          <Card style={{ paddingVertical: 0 }}>
-            {from.map((x) => (
-              <TechRow key={x.id} t={x} />
-            ))}
-          </Card>
-        </>
-      ) : null}
+      {next.length ? <Web title="Leva a" list={next} /> : null}
+      {from.length ? <Web title="Chega de" list={from} /> : null}
 
       <Sheet visible={saveOpen} onClose={() => setSaveOpen(false)} title="Salvar na biblioteca">
         {state.folders.map((f) => (
           <Card key={f.id} onPress={() => saveVideo(f.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Ionicons name="folder-outline" size={20} color={colors.accent} />
+            <Ionicons name="folder-outline" size={20} color={colors.kin} />
             <Text style={[type.body, { flex: 1 }]}>{f.name}</Text>
             <Text style={type.small}>{f.videos.length}</Text>
           </Card>
@@ -133,11 +136,33 @@ export function TechniqueScreen({ id }: { id: string }) {
   );
 }
 
+function Web({ title, list }: { title: string; list: Technique[] }) {
+  const nav = useNav();
+  return (
+    <View>
+      <SectionLabel>{title}</SectionLabel>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginTop: space.sm }} contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm }}>
+        {list.map((x, i) => (
+          <Appear key={x.id} index={i}>
+            <PressableScale onPress={() => nav.push({ name: 'tech', id: x.id })} style={{ width: 150, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 4, minHeight: 96 }}>
+              <Ionicons name={KIND_ICON[x.kind] as never} size={18} color={colors.shu} />
+              <Text style={type.bodyBold} numberOfLines={2}>
+                {x.name}
+              </Text>
+              <Text style={[type.small, { fontSize: 11 }]}>{SITUATIONS[x.situation]}</Text>
+            </PressableScale>
+          </Appear>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ alignItems: 'center', gap: 2 }}>
-      <Text style={[type.h2, { color: colors.accent }]}>{value}</Text>
-      <Text style={type.small}>{label}</Text>
+      <Text style={[type.number, { fontSize: 24, color: colors.text }]}>{value}</Text>
+      <Text style={[type.small, { fontSize: 11.5 }]}>{label}</Text>
     </View>
   );
 }
@@ -152,7 +177,7 @@ export function PathScreen({ id }: { id: string }) {
     <Screen title={p.title} subtitle={p.subtitle} onBack={nav.pop}>
       <Card style={{ gap: 8 }}>
         <Text style={type.body}>
-          {done} de {p.steps.length} técnicas concluídas
+          {done} de {p.steps.length} técnicas dominadas
         </Text>
         <ProgressBar value={done / p.steps.length} />
       </Card>
@@ -163,29 +188,33 @@ export function PathScreen({ id }: { id: string }) {
   );
 }
 
+const GROUP_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { base: 'compass', guarda: 'shield-half', passagem: 'arrow-redo', defesa: 'shield-checkmark', treino: 'barbell' };
+
 export function IdeasScreen() {
   const nav = useNav();
   const total = IDEA_GROUPS.reduce((a, g) => a + g.ideas.length, 0);
   return (
-    <Screen title="Ideias" subtitle={`${total} princípios em ${IDEA_GROUPS.length} grupos`} onBack={nav.pop}>
+    <Screen title="Princípios" subtitle={`${total} ideias em ${IDEA_GROUPS.length} grupos`} onBack={nav.pop}>
       {IDEA_GROUPS.map((g, gi) => (
-        <Accordion key={g.id} title={g.title} subtitle={`${g.ideas.length} ideias`} initiallyOpen={gi === 0}>
-          {g.ideas.map((i) => (
-            <View key={i.id} style={{ gap: 2 }}>
-              <Text style={[type.body, { fontWeight: '700' }]}>{i.title}</Text>
-              <Text style={type.small}>{i.text}</Text>
-            </View>
-          ))}
-        </Accordion>
+        <Appear key={g.id} index={gi}>
+          <Accordion title={g.title} subtitle={`${g.ideas.length} ideias`} initiallyOpen={gi === 0} left={<Hanko icon={GROUP_ICON[g.id] ?? 'bulb'} size={34} />}>
+            {g.ideas.map((i) => (
+              <View key={i.id} style={{ gap: 2, borderLeftWidth: 2, borderLeftColor: colors.shuDeep, paddingLeft: 12 }}>
+                <Text style={type.bodyBold}>{i.title}</Text>
+                <Text style={type.small}>{i.text}</Text>
+              </View>
+            ))}
+          </Accordion>
+        </Appear>
       ))}
     </Screen>
   );
 }
 
-const STATUS: Record<RuleStatus, { label: string; color: string; icon: 'close-circle' | 'help-circle' | 'checkmark-circle' }> = {
-  proibido: { label: 'Proibido', color: colors.danger, icon: 'close-circle' },
-  cinza: { label: 'Zona cinzenta', color: colors.warning, icon: 'help-circle' },
-  permitido: { label: 'Permitido', color: colors.success, icon: 'checkmark-circle' },
+const STATUS: Record<RuleStatus, { label: string; color: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
+  proibido: { label: 'Proibido', color: colors.danger, icon: 'close' },
+  cinza: { label: 'Zona cinzenta', color: colors.warning, icon: 'alert' },
+  permitido: { label: 'Permitido', color: colors.success, icon: 'checkmark' },
 };
 
 export function RulesScreen() {
@@ -204,23 +233,23 @@ export function RulesScreen() {
         const list = RULES.filter((r) => r.byBelt[belt] === st);
         if (!list.length) return null;
         return (
-          <View key={st} style={{ gap: space.sm }}>
+          <View key={`${belt}-${st}`} style={{ gap: space.sm }}>
             <SectionLabel>{`${STATUS[st].label} (${list.length})`}</SectionLabel>
-            {list.map((r) => (
-              <Card key={r.id} style={{ flexDirection: 'row', gap: 12 }}>
-                <Ionicons name={STATUS[st].icon} size={22} color={STATUS[st].color} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[type.body, { fontWeight: '700' }]}>{r.title}</Text>
-                  <Text style={type.small}>{r.note}</Text>
-                </View>
-              </Card>
+            {list.map((r, i) => (
+              <Appear key={r.id} index={i}>
+                <Card style={{ flexDirection: 'row', gap: 12 }}>
+                  <Hanko icon={STATUS[st].icon} size={32} color={STATUS[st].color} filled={st === 'proibido'} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={type.bodyBold}>{r.title}</Text>
+                    <Text style={type.small}>{r.note}</Text>
+                  </View>
+                </Card>
+              </Appear>
             ))}
           </View>
         );
       })}
-      <Text style={[type.small, { color: colors.textFaint }]}>
-        As regras mudam com frequência. Antes de competir, confira o livro de regras atual da IBJJF e o regulamento do evento.
-      </Text>
+      <Text style={[type.small, { color: colors.textFaint }]}>As regras mudam. Antes de competir, confira o livro de regras atual da IBJJF e o regulamento do evento.</Text>
     </Screen>
   );
 }

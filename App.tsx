@@ -1,23 +1,32 @@
+import { YujiMai_400Regular } from '@expo-google-fonts/yuji-mai';
+import { ZenKakuGothicNew_400Regular, ZenKakuGothicNew_500Medium, ZenKakuGothicNew_700Bold } from '@expo-google-fonts/zen-kaku-gothic-new';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, View } from 'react-native';
+import { BackHandler, Text, View } from 'react-native';
+import Animated, { Easing, FadeIn, FadeInRight } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Logo } from './src/components/Logo';
 import { Tab, TabBar } from './src/components/TabBar';
 import { NavCtx, Route } from './src/lib/nav';
 import { StoreProvider, useStore } from './src/lib/store';
 import { Agenda } from './src/screens/Agenda';
-import { Aprender } from './src/screens/Aprender';
 import { ComporScreen } from './src/screens/Compor';
 import { IdeasScreen, PathScreen, RulesScreen, TechniqueScreen } from './src/screens/Learn';
-import { BeltScreen, LibraryScreen, MeuJogo } from './src/screens/MeuJogo';
+import { BeltScreen, LibraryScreen, MeuTreino } from './src/screens/MeuTreino';
 import { LiveScreen, TimerScreen } from './src/screens/Sessao';
-import { Treinar } from './src/screens/Treinar';
-import { colors } from './src/theme';
+import { CategoryScreen, LadderScreen, Tecnicas } from './src/screens/Tecnicas';
+import { HistoryScreen, Treino } from './src/screens/Treino';
+import { colors, fonts } from './src/theme';
 
 function RouteView({ r }: { r: Route }) {
   switch (r.name) {
     case 'tech':
       return <TechniqueScreen id={r.id} />;
+    case 'category':
+      return <CategoryScreen sit={r.sit} />;
+    case 'ladder':
+      return <LadderScreen />;
     case 'path':
       return <PathScreen id={r.id} />;
     case 'ideas':
@@ -28,6 +37,8 @@ function RouteView({ r }: { r: Route }) {
       return <BeltScreen />;
     case 'library':
       return <LibraryScreen />;
+    case 'history':
+      return <HistoryScreen />;
     case 'compose':
       return <ComporScreen sessionId={r.sessionId} date={r.date} minutes={r.minutes} />;
     case 'live':
@@ -39,15 +50,38 @@ function RouteView({ r }: { r: Route }) {
   }
 }
 
+function TabView({ tab }: { tab: Tab }) {
+  switch (tab) {
+    case 'treino':
+      return <Treino />;
+    case 'tecnicas':
+      return <Tecnicas />;
+    case 'agenda':
+      return <Agenda />;
+    case 'meu':
+      return <MeuTreino />;
+  }
+}
+
+function Splash() {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 22 }}>
+      <Logo size={150} fast />
+      <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.text }}>Mangekyou Jiu-Jitsu</Text>
+    </View>
+  );
+}
+
 function Root() {
   const { ready } = useStore();
-  const [tab, setTab] = useState<Tab>('aprender');
-  const [stacks, setStacks] = useState<Record<Tab, Route[]>>({ aprender: [], jogo: [], treinar: [], agenda: [] });
+  const [tab, setTab] = useState<Tab>('treino');
+  const [stacks, setStacks] = useState<Record<Tab, Route[]>>({ treino: [], tecnicas: [], agenda: [], meu: [] });
   const stack = stacks[tab];
 
   const push = useCallback((r: Route) => setStacks((s) => ({ ...s, [tab]: [...s[tab], r] })), [tab]);
   const pop = useCallback(() => setStacks((s) => ({ ...s, [tab]: s[tab].slice(0, -1) })), [tab]);
-  const nav = useMemo(() => ({ push, pop }), [push, pop]);
+  const goTab = useCallback((t: Tab) => setTab(t), []);
+  const nav = useMemo(() => ({ push, pop, goTab }), [push, pop, goTab]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -55,8 +89,8 @@ function Root() {
         pop();
         return true;
       }
-      if (tab !== 'aprender') {
-        setTab('aprender');
+      if (tab !== 'treino') {
+        setTab('treino');
         return true;
       }
       return false;
@@ -65,32 +99,24 @@ function Root() {
   }, [stack.length, pop, tab]);
 
   const onTab = (t: Tab) => {
-    // tocar na aba atual volta ao topo
     if (t === tab) setStacks((s) => ({ ...s, [t]: [] }));
     setTab(t);
   };
 
-  if (!ready)
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
-    );
+  if (!ready) return <Splash />;
 
   const top = stack[stack.length - 1];
   return (
     <NavCtx.Provider value={nav}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {top ? (
-          <RouteView key={stack.length} r={top} />
-        ) : tab === 'aprender' ? (
-          <Aprender />
-        ) : tab === 'jogo' ? (
-          <MeuJogo />
-        ) : tab === 'treinar' ? (
-          <Treinar />
+          <Animated.View key={`${tab}-${stack.length}`} entering={FadeInRight.duration(360).easing(Easing.bezier(0.22, 1, 0.36, 1))} style={{ flex: 1 }}>
+            <RouteView r={top} />
+          </Animated.View>
         ) : (
-          <Agenda />
+          <Animated.View key={tab} entering={FadeIn.duration(300).easing(Easing.out(Easing.quad))} style={{ flex: 1 }}>
+            <TabView tab={tab} />
+          </Animated.View>
         )}
         <TabBar tab={tab} onChange={onTab} />
       </View>
@@ -99,6 +125,18 @@ function Root() {
 }
 
 export default function App() {
+  const [loaded] = useFonts({
+    YujiMai_400Regular,
+    ZenKakuGothicNew_400Regular,
+    ZenKakuGothicNew_500Medium,
+    ZenKakuGothicNew_700Bold,
+  });
+  if (!loaded)
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 6, borderColor: colors.shu }} />
+      </View>
+    );
   return (
     <SafeAreaProvider>
       <StoreProvider>
@@ -108,3 +146,4 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+

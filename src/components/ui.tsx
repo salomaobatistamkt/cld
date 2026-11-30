@@ -1,130 +1,146 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View,
-  ViewStyle,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  SlideInDown,
+  SlideOutDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Belt, beltColors, colors, radius, space, type } from '../theme';
+import { Belt, beltColors, colors, fonts, radius, space, type } from '../theme';
+import { BrushStroke, EnsoMark, Seigaiha } from './deco';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/** Curva padrão: desacelera suave no fim, sem quique. */
+export const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+
+/** Botão que encolhe levemente ao toque (mola). */
+export function PressableScale({
+  children,
+  onPress,
+  style,
+  disabled,
+  scaleTo = 0.96,
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
+  scaleTo?: number;
+  accessibilityLabel?: string;
+}) {
+  const s = useSharedValue(1);
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      onPressIn={() => (s.value = withTiming(scaleTo, { duration: 140, easing: EASE }))}
+      onPressOut={() => (s.value = withTiming(1, { duration: 260, easing: EASE }))}
+    >
+      <Animated.View style={[a, style, disabled && { opacity: 0.4 }]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+/** Entrada em cascata para listas e cartões. */
+export function Appear({ children, index = 0, style }: { children: React.ReactNode; index?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Animated.View entering={FadeInDown.delay(Math.min(index, 12) * 45).duration(520).easing(EASE)} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export function Screen({
   title,
   subtitle,
+  eyebrow,
   right,
   onBack,
   children,
-  scroll = true,
 }: {
   title: string;
   subtitle?: string;
+  eyebrow?: string;
   right?: React.ReactNode;
   onBack?: () => void;
   children: React.ReactNode;
-  scroll?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const header = (
-    <View style={[styles.header, { paddingTop: insets.top + space.md }]}>
-      {onBack ? (
-        <Pressable onPress={onBack} hitSlop={12} style={styles.back} accessibilityLabel="Voltar">
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
-        </Pressable>
-      ) : null}
-      <View style={{ flex: 1 }}>
-        <Text style={onBack ? type.h2 : type.h1} numberOfLines={2}>
-          {title}
-        </Text>
-        {subtitle ? <Text style={[type.small, { marginTop: 2 }]}>{subtitle}</Text> : null}
-      </View>
-      {right}
-    </View>
-  );
   return (
     <View style={styles.screen}>
-      {header}
-      {scroll ? (
-        <ScrollView
-          contentContainerStyle={{ padding: space.lg, paddingBottom: 140, gap: space.md }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={{ flex: 1 }}>{children}</View>
-      )}
+      <ScrollView contentContainerStyle={{ paddingBottom: 150 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={[styles.header, { paddingTop: insets.top + space.md }]}>
+          <Seigaiha opacity={0.05} />
+          <EnsoMark size={onBack ? 140 : 180} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {onBack ? (
+              <PressableScale onPress={onBack} style={styles.back} accessibilityLabel="Voltar">
+                <Ionicons name="chevron-back" size={22} color={colors.text} />
+              </PressableScale>
+            ) : null}
+            <View style={{ flex: 1 }} />
+            {right}
+          </View>
+          <Animated.View entering={FadeInDown.duration(520).easing(EASE)}>
+            {eyebrow ? <Text style={[type.label, { color: colors.kin, marginTop: space.sm }]}>{eyebrow}</Text> : null}
+            <Text style={[onBack ? type.h1 : type.hero, { marginTop: 4 }]} numberOfLines={3}>
+              {title}
+            </Text>
+            <BrushStroke width={onBack ? 64 : 84} thickness={4} style={{ marginTop: 6 }} />
+            {subtitle ? <Text style={[type.small, { marginTop: 8 }]}>{subtitle}</Text> : null}
+          </Animated.View>
+        </View>
+        <View style={{ paddingHorizontal: space.lg, gap: space.md }}>{children}</View>
+      </ScrollView>
     </View>
   );
 }
 
-export function Card({
-  children,
-  style,
-  onPress,
-}: {
-  children: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-  onPress?: () => void;
-}) {
+export function Card({ children, style, onPress, tone }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; tone?: 'shu' | 'kin' }) {
+  const toneStyle = tone === 'shu' ? { borderColor: colors.shuDeep, backgroundColor: '#1A110D' } : tone === 'kin' ? { borderColor: '#5A4A2A' } : null;
   if (onPress)
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.75 }, style]}>
+      <PressableScale onPress={onPress} style={[styles.card, toneStyle, style]} scaleTo={0.98}>
         {children}
-      </Pressable>
+      </PressableScale>
     );
-  return <View style={[styles.card, style]}>{children}</View>;
+  return <View style={[styles.card, toneStyle, style]}>{children}</View>;
 }
 
 export function SectionLabel({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.sm }}>
-      <Text style={[type.label, { flex: 1 }]}>{children}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.lg, gap: 8 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 1.5, backgroundColor: colors.shu, transform: [{ rotate: '45deg' }] }} />
+      <Text style={[type.label, { flex: 1, color: colors.textDim }]}>{children}</Text>
       {right}
     </View>
   );
 }
 
-export function Chip({
-  label,
-  active,
-  onPress,
-  color,
-  icon,
-}: {
-  label: string;
-  active?: boolean;
-  onPress?: () => void;
-  color?: string;
-  icon?: IconName;
-}) {
+export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress?: () => void; icon?: IconName }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.chip,
-        active && { backgroundColor: color ?? colors.accent, borderColor: color ?? colors.accent },
-      ]}
-    >
-      {icon ? (
-        <Ionicons name={icon} size={14} color={active ? colors.accentText : colors.textDim} style={{ marginRight: 4 }} />
-      ) : null}
-      <Text style={[styles.chipText, active && { color: colors.accentText }]}>{label}</Text>
-    </Pressable>
+    <PressableScale onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
+      {icon ? <Ionicons name={icon} size={14} color={active ? colors.onShu : colors.textDim} style={{ marginRight: 5 }} /> : null}
+      <Text style={[styles.chipText, active && { color: colors.onShu }]}>{label}</Text>
+    </PressableScale>
   );
 }
 
 export function ChipRow({ children }: { children: React.ReactNode }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg }}>
       {children}
     </ScrollView>
   );
@@ -145,104 +161,154 @@ export function Button({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const bg =
-    variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : variant === 'secondary' ? colors.surface2 : 'transparent';
-  const fg = variant === 'primary' ? colors.accentText : colors.text;
+  const bg = variant === 'primary' ? colors.shu : variant === 'danger' ? colors.danger : variant === 'secondary' ? colors.surface3 : 'transparent';
+  const fg = variant === 'primary' || variant === 'danger' ? colors.onShu : colors.text;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
-        variant === 'ghost' && { borderWidth: 1, borderColor: colors.border },
-        style,
-      ]}
+      style={[styles.button, { backgroundColor: bg }, variant === 'ghost' && { borderWidth: 1, borderColor: colors.borderStrong }, style]}
     >
-      {icon ? <Ionicons name={icon} size={18} color={fg} style={{ marginRight: 6 }} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: 15 }}>{label}</Text>
-    </Pressable>
+      {icon ? <Ionicons name={icon} size={18} color={fg} style={{ marginRight: 8 }} /> : null}
+      <Text style={{ color: fg, fontFamily: fonts.bodyBold, fontSize: 15, letterSpacing: 0.3 }}>{label}</Text>
+    </PressableScale>
   );
 }
 
-export function IconButton({ icon, onPress, label, color }: { icon: IconName; onPress: () => void; label: string; color?: string }) {
+export function IconButton({ icon, onPress, label, color, size = 38 }: { icon: IconName; onPress: () => void; label: string; color?: string; size?: number }) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityLabel={label} style={styles.iconBtn}>
-      <Ionicons name={icon} size={20} color={color ?? colors.text} />
-    </Pressable>
+    <PressableScale onPress={onPress} accessibilityLabel={label} style={[styles.iconBtn, { width: size, height: size, borderRadius: size / 2 }]} scaleTo={0.88}>
+      <Ionicons name={icon} size={size * 0.5} color={color ?? colors.text} />
+    </PressableScale>
   );
 }
 
-export function ProgressBar({ value, color }: { value: number; color?: string }) {
+export function ProgressBar({ value, color, height = 5 }: { value: number; color?: string; height?: number }) {
+  const w = useSharedValue(0);
+  useEffect(() => {
+    w.value = withTiming(Math.max(0, Math.min(1, value)), { duration: 800, easing: EASE });
+  }, [value, w]);
+  const a = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
   return (
-    <View style={styles.track}>
-      <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, value)) * 100}%`, backgroundColor: color ?? colors.accent }]} />
+    <View style={[styles.track, { height, borderRadius: height / 2 }]}>
+      <Animated.View style={[{ height: '100%', borderRadius: height / 2, backgroundColor: color ?? colors.shu }, a]} />
     </View>
   );
 }
 
 export function Toggle({ value, onChange, label, hint }: { value: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+  const x = useSharedValue(value ? 1 : 0);
+  useEffect(() => {
+    x.value = withTiming(value ? 1 : 0, { duration: 260, easing: EASE });
+  }, [value, x]);
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * 20 }] }));
+  const track = useAnimatedStyle(() => ({ backgroundColor: x.value > 0.5 ? colors.shu : colors.surface3 }));
   return (
     <Pressable onPress={() => onChange(!value)} style={styles.toggleRow} accessibilityRole="switch" accessibilityState={{ checked: value }}>
       <View style={{ flex: 1 }}>
         <Text style={type.body}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
       </View>
-      <View style={[styles.switch, value && { backgroundColor: colors.accent }]}>
-        <View style={[styles.knob, value && { transform: [{ translateX: 18 }] }]} />
-      </View>
+      <Animated.View style={[styles.switch, track]}>
+        <Animated.View style={[styles.knob, knob]} />
+      </Animated.View>
     </Pressable>
   );
 }
 
-export function BeltBadge({ belt, degrees, size = 'sm' }: { belt: Belt; degrees?: number; size?: 'sm' | 'lg' }) {
+/** Faixa de jiu-jitsu desenhada, com ponteira e graus. */
+export function BeltBadge({ belt, degrees, size = 'sm' }: { belt: Belt; degrees?: number; size?: 'sm' | 'md' | 'lg' }) {
   const c = beltColors[belt];
-  const h = size === 'lg' ? 22 : 12;
-  const w = size === 'lg' ? 120 : 34;
+  const dims = { sm: [30, 9], md: [80, 16], lg: [220, 30] }[size];
+  const [w, h] = dims;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', width: w, height: h, borderRadius: 3, backgroundColor: c.bg, borderWidth: belt === 'P' || belt === 'B' ? 1 : 0, borderColor: colors.border, overflow: 'hidden' }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        width: w,
+        height: h,
+        borderRadius: 2,
+        backgroundColor: c.bg,
+        overflow: 'hidden',
+        borderWidth: belt === 'P' ? 1 : 0,
+        borderColor: colors.borderStrong,
+      }}
+    >
       <View style={{ flex: 1 }} />
-      <View style={{ width: w * 0.32, height: '100%', backgroundColor: belt === 'P' ? '#C8202F' : '#111', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 2, gap: 2 }}>
+      <View
+        style={{
+          width: w * 0.3,
+          backgroundColor: belt === 'P' ? colors.shu : '#111',
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+          paddingHorizontal: 3,
+          gap: size === 'lg' ? 5 : 2,
+        }}
+      >
         {Array.from({ length: degrees ?? 0 }).map((_, i) => (
-          <View key={i} style={{ width: size === 'lg' ? 3 : 1.5, height: '80%', backgroundColor: '#fff' }} />
+          <View key={i} style={{ width: size === 'lg' ? 5 : 1.5, height: '78%', backgroundColor: '#F5F0E4' }} />
         ))}
       </View>
-      <View style={{ width: w * 0.08 }} />
+      <View style={{ width: w * 0.07 }} />
     </View>
   );
 }
 
-export function Accordion({ title, subtitle, children, initiallyOpen }: { title: string; subtitle?: string; children: React.ReactNode; initiallyOpen?: boolean }) {
+export function Accordion({ title, subtitle, left, children, initiallyOpen }: { title: string; subtitle?: string; left?: React.ReactNode; children: React.ReactNode; initiallyOpen?: boolean }) {
   const [open, setOpen] = useState(!!initiallyOpen);
+  const rot = useSharedValue(initiallyOpen ? 1 : 0);
+  const a = useAnimatedStyle(() => ({ transform: [{ rotate: `${rot.value * 180}deg` }] }));
   return (
-    <Card style={{ padding: 0 }}>
-      <Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', padding: space.lg }}>
+    <View style={[styles.card, { padding: 0, overflow: 'hidden' }]}>
+      <Pressable
+        onPress={() => {
+          rot.value = withTiming(open ? 0 : 1, { duration: 280, easing: EASE });
+          setOpen(!open);
+        }}
+        style={{ flexDirection: 'row', alignItems: 'center', padding: space.lg, gap: 12 }}
+      >
+        {left}
         <View style={{ flex: 1 }}>
           <Text style={type.h3}>{title}</Text>
           {subtitle ? <Text style={type.small}>{subtitle}</Text> : null}
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textDim} />
+        <Animated.View style={a}>
+          <Ionicons name="chevron-down" size={20} color={colors.textDim} />
+        </Animated.View>
       </Pressable>
-      {open ? <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }}>{children}</View> : null}
-    </Card>
+      {open ? (
+        <Animated.View entering={FadeInDown.duration(360).easing(EASE)} style={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }}>
+          {children}
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }
 
-export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+export function Sheet({ visible, onClose, title, children, footer }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
-        <View style={styles.grabber} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.md }}>
-          <Text style={[type.h2, { flex: 1 }]}>{title}</Text>
-          <IconButton icon="close" onPress={onClose} label="Fechar" />
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      {visible ? (
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
+            <Pressable style={styles.backdrop} onPress={onClose} />
+          </Animated.View>
+          <Animated.View entering={SlideInDown.duration(380).easing(EASE)} exiting={SlideOutDown.duration(240).easing(Easing.in(Easing.cubic))} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
+            <Seigaiha opacity={0.04} />
+            <View style={styles.grabber} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.md, gap: 10 }}>
+              <Text style={[type.h2, { flex: 1 }]}>{title}</Text>
+              <IconButton icon="close" onPress={onClose} label="Fechar" size={34} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md, paddingBottom: space.md }} showsVerticalScrollIndicator={false}>
+              {children}
+            </ScrollView>
+            {footer}
+          </Animated.View>
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md }}>
-          {children}
-        </ScrollView>
-      </View>
+      ) : null}
     </Modal>
   );
 }
@@ -251,7 +317,11 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={type.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.textFaint} {...props} style={[styles.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }, props.style]} />
+      <TextInput
+        placeholderTextColor={colors.textFaint}
+        {...props}
+        style={[styles.input, props.multiline && { minHeight: 96, textAlignVertical: 'top' }, props.style]}
+      />
     </View>
   );
 }
@@ -259,40 +329,43 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 export function Stepper({ value, onChange, min = 0, max = 999, step = 1, format }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; format?: (v: number) => string }) {
   return (
     <View style={styles.stepper}>
-      <IconButton icon="remove" label="Diminuir" onPress={() => onChange(Math.max(min, value - step))} />
-      <Text style={[type.h3, { minWidth: 64, textAlign: 'center' }]}>{format ? format(value) : value}</Text>
-      <IconButton icon="add" label="Aumentar" onPress={() => onChange(Math.min(max, value + step))} />
+      <IconButton icon="remove" label="Diminuir" size={34} onPress={() => onChange(Math.max(min, value - step))} />
+      <Animated.Text key={value} entering={FadeIn.duration(180)} style={[type.number, { fontSize: 18, minWidth: 64, textAlign: 'center' }]}>
+        {format ? format(value) : value}
+      </Animated.Text>
+      <IconButton icon="add" label="Aumentar" size={34} onPress={() => onChange(Math.min(max, value + step))} />
     </View>
   );
 }
 
-export function Empty({ icon, title, text }: { icon: IconName; title: string; text: string }) {
+export function Empty({ icon, title, text, action }: { icon: IconName; title: string; text: string; action?: React.ReactNode }) {
   return (
-    <Card style={{ alignItems: 'center', paddingVertical: space.xxl, gap: space.sm }}>
-      <Ionicons name={icon} size={32} color={colors.textFaint} />
+    <View style={[styles.card, { alignItems: 'center', paddingVertical: space.xxl, gap: space.sm, borderStyle: 'dashed' }]}>
+      <Ionicons name={icon} size={36} color={colors.textFaint} />
       <Text style={type.h3}>{title}</Text>
-      <Text style={[type.small, { textAlign: 'center' }]}>{text}</Text>
-    </Card>
+      <Text style={[type.small, { textAlign: 'center', maxWidth: 280 }]}>{text}</Text>
+      {action}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm },
-  back: { marginLeft: -6, padding: 2 },
+  header: { paddingHorizontal: space.lg, paddingBottom: space.lg, overflow: 'hidden' },
+  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: space.lg, borderWidth: 1, borderColor: colors.border },
-  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  chipText: { color: colors.textDim, fontSize: 13, fontWeight: '600' },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 13, paddingHorizontal: 18, borderRadius: radius.pill },
-  iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.surface2, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 3 },
+  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  chipActive: { backgroundColor: colors.shu, borderColor: colors.shu },
+  chipText: { color: colors.textDim, fontSize: 13, fontFamily: fonts.bodyBold },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 20, borderRadius: radius.md },
+  iconBtn: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
+  track: { backgroundColor: colors.surface3, overflow: 'hidden' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  switch: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.surface2, padding: 3, borderWidth: 1, borderColor: colors.border },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: { maxHeight: '88%', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.border },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: space.md },
-  input: { backgroundColor: colors.surface2, color: colors.text, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15, borderWidth: 1, borderColor: colors.border },
+  switch: { width: 46, height: 26, borderRadius: 13, padding: 3 },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)' },
+  sheet: { maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.borderStrong, overflow: 'hidden' },
+  grabber: { alignSelf: 'center', width: 44, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, marginBottom: space.md },
+  input: { backgroundColor: colors.surface2, color: colors.text, borderRadius: radius.sm, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: fonts.body, borderWidth: 1, borderColor: colors.border },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

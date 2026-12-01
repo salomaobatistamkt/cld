@@ -216,7 +216,7 @@ def resolver_componente(grupos, arquivos, info):
             continue
         melhor, melhor_s = None, 0.0
         for gj, (f, _, _) in list(res.items()):
-            if abs(info[f]["dur"] - g["seg"]) <= TOLERANCIA:
+            if f is not None and abs(info[f]["dur"] - g["seg"]) <= TOLERANCIA:
                 s = similaridade_titulos(g["titulo"], grupos[gj]["titulo"])
                 if s > melhor_s:
                     melhor, melhor_s = gj, s

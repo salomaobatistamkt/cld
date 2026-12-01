@@ -71,6 +71,42 @@ CONTEÚDO:
 """
 
 
+CABECALHO_PROMPT = """%% Prompt usado para escrever o documento de cada aula.
+%% Edite à vontade. Linhas começando com %% são comentários e são ignoradas.
+%% Marcadores substituídos automaticamente: {titulo} {curso} {modulo} {texto}
+%% ({texto} é o conteúdo da aula; se você apagá-lo, o conteúdo vai no final.)
+%% Para voltar ao prompt original, apague este arquivo.
+"""
+
+
+def carregar_prompt(pasta):
+    arq = pasta / "prompt_documento.txt"
+    if not arq.exists():
+        arq.write_text(CABECALHO_PROMPT + "\n" + PROMPT_DOC, encoding="utf-8")
+        log(f"Prompt salvo em: {arq} (edite para mudar o formato dos documentos)")
+    linhas = [l for l in arq.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("%%")]
+    modelo = "\n".join(linhas).strip()
+    if "{texto}" not in modelo:
+        modelo += "\n\nCONTEÚDO:\n{texto}"
+    return modelo
+
+
+def preencher(modelo, **campos):
+    for k, v in campos.items():
+        modelo = modelo.replace("{" + k + "}", v)
+    return modelo
+
+
+def duracao(p):
+    import subprocess
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                            "-of", "default=nw=1:nk=1", str(p)], capture_output=True, text=True, timeout=60)
+        return float(r.stdout.strip())
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        return 0.0
+
+
 # ---------------------------------------------------------------- utilidades
 def log(msg):
     print(time.strftime("[%H:%M:%S] ") + msg, flush=True)
@@ -123,7 +159,7 @@ def transcrever_todos(videos, modelo_whisper):
     pendentes = [v for v in videos if not v.with_suffix(".txt").exists()]
     if not pendentes:
         log("Transcrição: todas as aulas já estão transcritas.")
-        return
+        return 0.0
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -142,6 +178,7 @@ def transcrever_todos(videos, modelo_whisper):
     modelo = WhisperModel(modelo_whisper, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
 
     inicio = time.time()
+    gasto_total = 0.0
     seg_feitos = 0.0
     for n, v in enumerate(pendentes, 1):
         txt, srt = v.with_suffix(".txt"), v.with_suffix(".srt")
@@ -179,10 +216,12 @@ def transcrever_todos(videos, modelo_whisper):
         feitas[digital] = v
 
         seg_feitos += info.duration
+        gasto_total += time.time() - t0
         gasto = time.time() - inicio
         velocidade = seg_feitos / gasto if gasto else 0
         log(f"    pronto em {fmt_tempo(time.time() - t0)} (vídeo de {fmt_tempo(info.duration)}; "
             f"velocidade média {velocidade:.1f}x o tempo real)")
+    return gasto_total
 
 
 # ---------------------------------------------------------------- etapa 2: documentos
@@ -234,12 +273,13 @@ def partes(texto, tamanho):
     return [" ".join(palavras[i:i + tamanho]) for i in range(0, len(palavras), tamanho)] or [""]
 
 
-def documentar_todos(videos, raiz, modelo):
+def documentar_todos(videos, raiz, modelo, prompt_doc):
     pendentes = [v for v in videos if v.with_suffix(".txt").exists() and not v.with_suffix(".md").exists()]
     if not pendentes:
         log("Documentos: nada pendente.")
-        return
+        return 0.0
     garantir_modelo(modelo)
+    inicio = time.time()
     cache = {}
     for n, v in enumerate(pendentes, 1):
         curso, modulo, titulo = info_aula(v, raiz)
@@ -269,13 +309,14 @@ def documentar_todos(videos, raiz, modelo):
                                        for i, p in enumerate(partes(base, PALAVRAS_POR_PARTE), 1))
             else:
                 base = texto
-            corpo = gerar(modelo, PROMPT_DOC.format(titulo=titulo, curso=curso, modulo=modulo, texto=base))
+            corpo = gerar(modelo, preencher(prompt_doc, titulo=titulo, curso=curso, modulo=modulo, texto=base))
             cache[chave] = corpo
         rodape = f"\n\n---\n*Gerado automaticamente a partir da transcrição do vídeo (modelo local {modelo}). Pode conter imprecisões.*\n"
         tmp = v.with_suffix(".md.parcial")
         tmp.write_text(cab + corpo + rodape, encoding="utf-8")
         tmp.rename(v.with_suffix(".md"))
         log(f"    pronto em {fmt_tempo(time.time() - t0)}")
+    return time.time() - inicio
 
 
 def montar_apostila(videos, raiz):
@@ -310,6 +351,7 @@ def main():
     ap.add_argument("--whisper", default="small", help="tiny, base, small (padrão), medium, large-v3-turbo")
     ap.add_argument("--modelo", default=None, help="modelo do Ollama (padrão: escolhido pela memória RAM)")
     ap.add_argument("--so-transcrever", action="store_true")
+    ap.add_argument("--limite", type=int, default=0, help="TESTE: processa só as N primeiras aulas e estima o tempo total")
     args = ap.parse_args()
 
     raiz = Path(args.pasta).expanduser() / args.trilha
@@ -320,11 +362,29 @@ def main():
     modelo = args.modelo or ("qwen2.5:7b" if ram >= 12 else "qwen2.5:3b")
     log(f"{len(videos)} aulas em {raiz}  |  CPU: {os.cpu_count()} núcleos, RAM: {ram:.0f} GB")
 
-    transcrever_todos(videos, args.whisper)
+    todos = videos
+    if args.limite:
+        videos = videos[:args.limite]
+        log(f"MODO TESTE: só {len(videos)} aula(s).")
+    t_transc = transcrever_todos(videos, args.whisper)
     if args.so_transcrever:
         log("Transcrição concluída (--so-transcrever).")
         return
-    documentar_todos(videos, raiz, modelo)
+    prompt_doc = carregar_prompt(Path(args.pasta).expanduser())
+    t_docs = documentar_todos(videos, raiz, modelo, prompt_doc)
+    if args.limite:
+        seg_teste = sum(duracao(v) for v in videos)
+        seg_total = sum(duracao(v) for v in todos)
+        if seg_teste > 0 and (t_transc + t_docs) > 0:
+            est = (t_transc + t_docs) * seg_total / seg_teste
+            log(f"Teste: {fmt_tempo(seg_teste)} de vídeo levou {fmt_tempo(t_transc + t_docs)} "
+                f"(transcrição {fmt_tempo(t_transc)}, documento {fmt_tempo(t_docs)}).")
+            log(f"ESTIMATIVA para as {len(todos)} aulas ({fmt_tempo(seg_total)} de vídeo): cerca de {fmt_tempo(est)}.")
+        for v in videos:
+            if v.with_suffix(".md").exists():
+                log(f"Veja o resultado: {v.with_suffix('.md')}")
+        log("Teste concluído. Para processar tudo, rode sem --limite.")
+        return
     montar_apostila(videos, raiz)
     log("Tudo pronto!")
 

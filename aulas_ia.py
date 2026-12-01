@@ -16,6 +16,7 @@ Pode interromper (Ctrl+C) e rodar de novo: o que já foi feito é pulado.
 Os vídeos nunca são alterados; só são criados arquivos .txt/.srt/.md ao lado deles.
 """
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -101,6 +102,7 @@ def preencher(modelo, **campos):
     return modelo
 
 
+@functools.lru_cache(maxsize=None)
 def duracao(p):
     import subprocess
     try:
@@ -112,8 +114,20 @@ def duracao(p):
 
 
 # ---------------------------------------------------------------- utilidades
+LOG_ARQ = None   # arquivo de registro (para saber onde parou, mesmo se o PC travar)
+
+
 def log(msg):
-    print(time.strftime("[%H:%M:%S] ") + msg, flush=True)
+    linha = time.strftime("[%H:%M:%S] ") + msg
+    print(linha, flush=True)
+    if LOG_ARQ:
+        try:
+            with open(LOG_ARQ, "a", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d ") + linha + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError:
+            pass
 
 
 def fmt_tempo(seg):
@@ -171,13 +185,55 @@ def carregar_audio(caminho):
     return np.frombuffer(r.stdout, np.float32)
 
 
-def transcrever_todos(videos, modelo_whisper):
+def transcrever_uma(v, modelo_whisper, threads):
+    """Transcreve UM vídeo. Roda num processo separado (--uma-aula), que termina ao final
+    e devolve toda a memória ao sistema antes da próxima aula."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        print("faster-whisper não está instalado. Rode:  ~/.venv-tm/bin/pip install faster-whisper")
+        return 2
+    try:
+        audio = carregar_audio(v)
+    except RuntimeError as e:
+        print(f"    PULANDO esta aula: {e}")
+        return 3
+    if audio.size < 16000:
+        print("    PULANDO esta aula: vídeo sem áudio.")
+        return 3
+    modelo = WhisperModel(modelo_whisper, device="cpu", compute_type="int8", cpu_threads=threads)
+    segmentos, info = modelo.transcribe(audio, language="pt", vad_filter=True, beam_size=5)
+    txt, srt = v.with_suffix(".txt"), v.with_suffix(".srt")
+    linhas_srt, paragrafos, atual = [], [], []
+    for i, s in enumerate(segmentos, 1):
+        texto = s.text.strip()
+        if not texto:
+            continue
+        linhas_srt.append(f"{i}\n{srt_ts(s.start)} --> {srt_ts(s.end)}\n{texto}\n")
+        atual.append(texto)
+        if len(" ".join(atual)) > 600 and texto.endswith((".", "?", "!")):
+            paragrafos.append(" ".join(atual))
+            atual = []
+        print(f"\r    {fmt_tempo(s.end)} de {fmt_tempo(info.duration)}", end="", flush=True)
+    print()
+    if atual:
+        paragrafos.append(" ".join(atual))
+    # grava primeiro em arquivo temporário: se interromper no meio, a aula é refeita
+    tmp = v.with_name(v.stem + ".parcial.txt")
+    tmp.write_text("\n\n".join(paragrafos) + "\n", encoding="utf-8")
+    srt.write_text("\n".join(linhas_srt), encoding="utf-8")
+    os.replace(tmp, txt)
+    return 0
+
+
+def transcrever_todos(videos, modelo_whisper, threads, pausa):
+    import subprocess
     pendentes = [v for v in videos if not v.with_suffix(".txt").exists()]
     if not pendentes:
         log("Transcrição: todas as aulas já estão transcritas.")
         return 0.0
     try:
-        from faster_whisper import WhisperModel
+        import faster_whisper  # noqa: F401  (só confere se está instalado)
     except ImportError:
         sys.exit("faster-whisper não está instalado. Rode:  ~/.venv-tm/bin/pip install faster-whisper")
 
@@ -190,12 +246,11 @@ def transcrever_todos(videos, modelo_whisper):
             except OSError:
                 pass
 
-    log(f"Carregando o Whisper '{modelo_whisper}' (na 1ª vez ele é baixado da internet)...")
-    modelo = WhisperModel(modelo_whisper, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
-
-    inicio = time.time()
+    log(f"Transcrição: {len(pendentes)} aula(s) pendente(s), UMA POR VEZ, usando {threads} núcleo(s) "
+        f"e pausa de {pausa}s entre aulas. (Na 1ª vez o Whisper '{modelo_whisper}' é baixado da internet.)")
     gasto_total = 0.0
     seg_feitos = 0.0
+    falhas = []
     for n, v in enumerate(pendentes, 1):
         txt, srt = v.with_suffix(".txt"), v.with_suffix(".srt")
         digital = impressao_digital(v)
@@ -207,44 +262,32 @@ def transcrever_todos(videos, modelo_whisper):
             log(f"[{n}/{len(pendentes)}] {v.name}: mesma gravação de '{origem.name}', transcrição reaproveitada.")
             continue
 
-        log(f"[{n}/{len(pendentes)}] Transcrevendo: {v.name}")
+        log(f"[{n}/{len(pendentes)}] Transcrevendo: {v.relative_to(v.parents[2]) if len(v.parents) > 2 else v.name}")
         t0 = time.time()
-        try:
-            audio = carregar_audio(v)
-        except RuntimeError as e:
-            log(f"    PULANDO esta aula: {e}")
-            continue
-        if audio.size < 16000:
-            log("    PULANDO esta aula: vídeo sem áudio.")
-            continue
-        segmentos, info = modelo.transcribe(audio, language="pt", vad_filter=True, beam_size=5)
-        linhas_srt, paragrafos, atual = [], [], []
-        for i, s in enumerate(segmentos, 1):
-            texto = s.text.strip()
-            if not texto:
-                continue
-            linhas_srt.append(f"{i}\n{srt_ts(s.start)} --> {srt_ts(s.end)}\n{texto}\n")
-            atual.append(texto)
-            if len(" ".join(atual)) > 600 and texto.endswith((".", "?", "!")):
-                paragrafos.append(" ".join(atual))
-                atual = []
-            print(f"\r    {fmt_tempo(s.end)} de {fmt_tempo(info.duration)}", end="", flush=True)
-        print()
-        if atual:
-            paragrafos.append(" ".join(atual))
-        # grava primeiro em arquivo temporário: se interromper no meio, a aula é refeita
-        tmp = txt.with_suffix(".txt.parcial")
-        tmp.write_text("\n\n".join(paragrafos) + "\n", encoding="utf-8")
-        srt.write_text("\n".join(linhas_srt), encoding="utf-8")
-        tmp.rename(txt)
-        feitas[digital] = v
-
-        seg_feitos += info.duration
-        gasto_total += time.time() - t0
-        gasto = time.time() - inicio
-        velocidade = seg_feitos / gasto if gasto else 0
-        log(f"    pronto em {fmt_tempo(time.time() - t0)} (vídeo de {fmt_tempo(info.duration)}; "
-            f"velocidade média {velocidade:.1f}x o tempo real)")
+        cmd = [sys.executable, os.path.abspath(__file__), "--uma-aula", str(v),
+               "--whisper", modelo_whisper, "--threads", str(threads)]
+        codigo = subprocess.run(cmd).returncode
+        gasto = time.time() - t0
+        if codigo == 0 and txt.exists():
+            feitas[digital] = v
+            dur = duracao(v)
+            seg_feitos += dur
+            gasto_total += gasto
+            vel = seg_feitos / gasto_total if gasto_total else 0
+            restante = sum(duracao(x) for x in pendentes[n:] if not x.with_suffix(".txt").exists())
+            log(f"    pronto em {fmt_tempo(gasto)} (vídeo de {fmt_tempo(dur)}; velocidade média {vel:.1f}x; "
+                f"faltam ~{fmt_tempo(restante / vel) if vel else '?'})")
+        elif codigo == 3:
+            falhas.append((v, "sem áudio ou ilegível"))
+        else:
+            falhas.append((v, f"erro (código {codigo})"))
+            log(f"    FALHOU (código {codigo}); seguindo para a próxima aula.")
+        if n < len(pendentes) and pausa:
+            time.sleep(pausa)
+    if falhas:
+        log("Aulas que NÃO foram transcritas (rode o mesmo comando de novo para tentar outra vez):")
+        for v, motivo in falhas:
+            log(f"    - {v.name}: {motivo}")
     return gasto_total
 
 
@@ -356,9 +399,9 @@ def documentar_todos(videos, raiz, modelo, prompt_doc):
             corpo = gerar(modelo, preencher(prompt_doc, titulo=titulo, curso=curso, modulo=modulo, texto=base))
             cache[chave] = corpo
         rodape = f"\n\n---\n*Gerado automaticamente a partir da transcrição do vídeo (modelo {modelo} via Ollama). Pode conter imprecisões.*\n"
-        tmp = v.with_suffix(".md.parcial")
+        tmp = v.with_name(v.stem + ".parcial.md")
         tmp.write_text(cab + corpo + rodape, encoding="utf-8")
-        tmp.rename(v.with_suffix(".md"))
+        os.replace(tmp, v.with_suffix(".md"))
         log(f"    pronto em {fmt_tempo(time.time() - t0)}")
     return time.time() - inicio
 
@@ -397,17 +440,31 @@ def main():
     ap.add_argument("--ollama", default=None, help="endereço do Ollama, ex.: http://127.0.0.1:11435 (túnel SSH para o servidor)")
     ap.add_argument("--so-transcrever", action="store_true")
     ap.add_argument("--limite", type=int, default=0, help="TESTE: processa só as N primeiras aulas e estima o tempo total")
+    ap.add_argument("--threads", type=int, default=max(1, (os.cpu_count() or 2) // 2),
+                    help="núcleos usados pelo Whisper (padrão: metade dos núcleos do PC)")
+    ap.add_argument("--pausa", type=int, default=5, help="segundos de descanso entre uma aula e outra (padrão: 5)")
+    ap.add_argument("--uma-aula", default=None, help=argparse.SUPPRESS)   # uso interno
     args = ap.parse_args()
+
+    try:
+        os.nice(10)   # prioridade baixa: o PC continua usável enquanto transcreve
+    except OSError:
+        pass
+    if args.uma_aula:
+        sys.exit(transcrever_uma(Path(args.uma_aula), args.whisper, args.threads))
 
     raiz = Path(args.pasta).expanduser() / args.trilha
     if not raiz.is_dir():
         sys.exit(f"Pasta não encontrada: {raiz}")
+    global LOG_ARQ
+    LOG_ARQ = raiz.parent / "processamento.log"
     videos = sorted(p for p in raiz.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXT)
     global OLLAMA
     if args.ollama:
         OLLAMA = args.ollama.rstrip("/")
     modelo = args.modelo
-    log(f"{len(videos)} aulas em {raiz}  |  CPU deste PC: {os.cpu_count()} núcleos, RAM: {memoria_gb():.0f} GB")
+    log(f"{len(videos)} aulas em {raiz}  |  CPU deste PC: {os.cpu_count()} núcleos, RAM: {memoria_gb():.0f} GB  "
+        f"|  registro: {LOG_ARQ}")
     if not args.so_transcrever:
         # confere a conexão com o servidor ANTES de passar horas transcrevendo
         nomes = listar_modelos()
@@ -417,7 +474,7 @@ def main():
     if args.limite:
         videos = videos[:args.limite]
         log(f"MODO TESTE: só {len(videos)} aula(s).")
-    t_transc = transcrever_todos(videos, args.whisper)
+    t_transc = transcrever_todos(videos, args.whisper, args.threads, args.pausa)
     if args.so_transcrever:
         log("Transcrição concluída (--so-transcrever).")
         return

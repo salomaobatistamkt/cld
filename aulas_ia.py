@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""
+Transcreve e resume as aulas do TM Club 100% local e gratuito (sem placa de vídeo).
+
+  1) Transcrição: faster-whisper (Whisper otimizado para CPU) -> "<aula>.txt" e "<aula>.srt"
+  2) Documento:   modelo local via Ollama                      -> "<aula>.md"
+  3) Apostila:    junta todos os .md em "00 - Apostila <Trilha>.md"
+
+Uso:
+  ~/.venv-tm/bin/python ~/aulas_ia.py                       # Trilha Vendas, tudo
+  ~/.venv-tm/bin/python ~/aulas_ia.py --so-transcrever      # só a etapa 1
+  ~/.venv-tm/bin/python ~/aulas_ia.py --trilha "Trilha Marketing e Tráfego"
+  ~/.venv-tm/bin/python ~/aulas_ia.py --whisper medium      # transcrição melhor, ~2-3x mais lenta
+
+Pode interromper (Ctrl+C) e rodar de novo: o que já foi feito é pulado.
+Os vídeos nunca são alterados; só são criados arquivos .txt/.srt/.md ao lado deles.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
+OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+PALAVRAS_POR_PARTE = 2200   # aulas longas são resumidas em partes
+NUM_CTX = 8192
+
+PROMPT_NOTAS = """Você é um assistente que faz anotações de aulas em português do Brasil.
+Abaixo está a PARTE {i} de {n} da transcrição automática da aula "{titulo}".
+Faça anotações detalhadas em tópicos: ideias, conceitos, passo a passo, exemplos, números,
+ferramentas, scripts/frases de venda citados. Use SOMENTE o que está na transcrição; não invente.
+A transcrição pode ter pequenos erros de reconhecimento de fala: corrija palavras óbvias.
+
+TRANSCRIÇÃO:
+{texto}
+"""
+
+PROMPT_DOC = """Você é um assistente que cria materiais de estudo em português do Brasil.
+Com base no conteúdo abaixo (da aula "{titulo}", do curso "{curso}", módulo "{modulo}"),
+escreva um documento em Markdown com EXATAMENTE estas seções:
+
+## Resumo
+(um parágrafo de 4 a 6 frases)
+
+## Principais ideias
+(tópicos)
+
+## Passo a passo / como aplicar
+(lista numerada; se a aula não tiver passo a passo, descreva como aplicar o conteúdo)
+
+## Exemplos, números e ferramentas citados
+(tópicos; escreva "Nenhum citado." se não houver)
+
+## Frases e scripts para usar
+(frases de abordagem, respostas a objeções etc. citadas na aula; "Nenhum citado." se não houver)
+
+## Checklist de ação
+(5 a 8 itens no formato "- [ ] ...")
+
+Regras: use SOMENTE informações do conteúdo; não invente dados, números ou nomes.
+Não repita o título da aula. Seja claro e prático.
+
+CONTEÚDO:
+{texto}
+"""
+
+
+# ---------------------------------------------------------------- utilidades
+def log(msg):
+    print(time.strftime("[%H:%M:%S] ") + msg, flush=True)
+
+
+def fmt_tempo(seg):
+    seg = int(seg)
+    h, r = divmod(seg, 3600)
+    m, s = divmod(r, 60)
+    return f"{h}h{m:02d}min" if h else f"{m}min{s:02d}s"
+
+
+def srt_ts(t):
+    ms = int(round(t * 1000))
+    h, r = divmod(ms, 3_600_000)
+    m, r = divmod(r, 60_000)
+    s, ms = divmod(r, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def impressao_digital(p):
+    """Identifica cópias idênticas do mesmo vídeo sem ler o arquivo inteiro."""
+    h = hashlib.sha1(str(p.stat().st_size).encode())
+    with open(p, "rb") as f:
+        h.update(f.read(2 * 1024 * 1024))
+    return h.hexdigest()
+
+
+def info_aula(video, raiz):
+    partes = video.relative_to(raiz).parts
+    curso = re.sub(r"^\d+ - ", "", partes[0]) if len(partes) > 2 else ""
+    modulo = re.sub(r"^\d+ - ", "", partes[1]) if len(partes) > 2 else ""
+    titulo = re.sub(r"^\d+ - ", "", video.stem)
+    return curso, modulo, titulo
+
+
+def memoria_gb():
+    try:
+        with open("/proc/meminfo") as f:
+            for linha in f:
+                if linha.startswith("MemTotal:"):
+                    return int(linha.split()[1]) / 1024 / 1024
+    except OSError:
+        pass
+    return 8.0
+
+
+# ---------------------------------------------------------------- etapa 1: transcrição
+def transcrever_todos(videos, modelo_whisper):
+    pendentes = [v for v in videos if not v.with_suffix(".txt").exists()]
+    if not pendentes:
+        log("Transcrição: todas as aulas já estão transcritas.")
+        return
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        sys.exit("faster-whisper não está instalado. Rode:  ~/.venv-tm/bin/pip install faster-whisper")
+
+    # aproveita transcrições de cópias idênticas (vídeo usado em mais de uma aula)
+    feitas = {}
+    for v in videos:
+        if v.with_suffix(".txt").exists():
+            try:
+                feitas[impressao_digital(v)] = v
+            except OSError:
+                pass
+
+    log(f"Carregando o Whisper '{modelo_whisper}' (na 1ª vez ele é baixado da internet)...")
+    modelo = WhisperModel(modelo_whisper, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+
+    inicio = time.time()
+    seg_feitos = 0.0
+    for n, v in enumerate(pendentes, 1):
+        txt, srt = v.with_suffix(".txt"), v.with_suffix(".srt")
+        digital = impressao_digital(v)
+        if digital in feitas:
+            origem = feitas[digital]
+            txt.write_text(origem.with_suffix(".txt").read_text(encoding="utf-8"), encoding="utf-8")
+            if origem.with_suffix(".srt").exists():
+                srt.write_text(origem.with_suffix(".srt").read_text(encoding="utf-8"), encoding="utf-8")
+            log(f"[{n}/{len(pendentes)}] {v.name}: mesma gravação de '{origem.name}', transcrição reaproveitada.")
+            continue
+
+        log(f"[{n}/{len(pendentes)}] Transcrevendo: {v.name}")
+        t0 = time.time()
+        segmentos, info = modelo.transcribe(str(v), language="pt", vad_filter=True, beam_size=5)
+        linhas_srt, paragrafos, atual = [], [], []
+        for i, s in enumerate(segmentos, 1):
+            texto = s.text.strip()
+            if not texto:
+                continue
+            linhas_srt.append(f"{i}\n{srt_ts(s.start)} --> {srt_ts(s.end)}\n{texto}\n")
+            atual.append(texto)
+            if len(" ".join(atual)) > 600 and texto.endswith((".", "?", "!")):
+                paragrafos.append(" ".join(atual))
+                atual = []
+            print(f"\r    {fmt_tempo(s.end)} de {fmt_tempo(info.duration)}", end="", flush=True)
+        print()
+        if atual:
+            paragrafos.append(" ".join(atual))
+        # grava primeiro em arquivo temporário: se interromper no meio, a aula é refeita
+        tmp = txt.with_suffix(".txt.parcial")
+        tmp.write_text("\n\n".join(paragrafos) + "\n", encoding="utf-8")
+        srt.write_text("\n".join(linhas_srt), encoding="utf-8")
+        tmp.rename(txt)
+        feitas[digital] = v
+
+        seg_feitos += info.duration
+        gasto = time.time() - inicio
+        velocidade = seg_feitos / gasto if gasto else 0
+        log(f"    pronto em {fmt_tempo(time.time() - t0)} (vídeo de {fmt_tempo(info.duration)}; "
+            f"velocidade média {velocidade:.1f}x o tempo real)")
+
+
+# ---------------------------------------------------------------- etapa 2: documentos
+def ollama(caminho, dados=None, timeout=3600):
+    req = urllib.request.Request(OLLAMA + caminho, data=json.dumps(dados).encode() if dados is not None else None,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode()
+
+
+def garantir_modelo(modelo):
+    try:
+        tags = json.loads(ollama("/api/tags", timeout=10))
+    except (urllib.error.URLError, OSError):
+        sys.exit("O Ollama não está rodando. Instale/inicie com:\n"
+                 "  curl -fsSL https://ollama.com/install.sh | sh\n"
+                 "e rode este script de novo (ou use --so-transcrever para fazer só a transcrição).")
+    nomes = {m["name"] for m in tags.get("models", [])}
+    if modelo in nomes or f"{modelo}:latest" in nomes:
+        return
+    log(f"Baixando o modelo '{modelo}' no Ollama (só na 1ª vez, alguns GB)...")
+    req = urllib.request.Request(OLLAMA + "/api/pull", data=json.dumps({"name": modelo}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=None) as r:
+        ultimo = ""
+        for linha in r:
+            ev = json.loads(linha)
+            if "error" in ev:
+                sys.exit(f"Erro ao baixar o modelo: {ev['error']}")
+            st = ev.get("status", "")
+            if ev.get("total"):
+                st += f" {100 * ev.get('completed', 0) / ev['total']:.0f}%"
+            if st != ultimo:
+                print(f"\r    {st[:70]:<70}", end="", flush=True)
+                ultimo = st
+    print()
+
+
+def gerar(modelo, prompt):
+    resp = json.loads(ollama("/api/generate", {
+        "model": modelo, "prompt": prompt, "stream": False,
+        "options": {"num_ctx": NUM_CTX, "temperature": 0.3},
+    }))
+    return resp.get("response", "").strip()
+
+
+def partes(texto, tamanho):
+    palavras = texto.split()
+    return [" ".join(palavras[i:i + tamanho]) for i in range(0, len(palavras), tamanho)] or [""]
+
+
+def documentar_todos(videos, raiz, modelo):
+    pendentes = [v for v in videos if v.with_suffix(".txt").exists() and not v.with_suffix(".md").exists()]
+    if not pendentes:
+        log("Documentos: nada pendente.")
+        return
+    garantir_modelo(modelo)
+    cache = {}
+    for n, v in enumerate(pendentes, 1):
+        curso, modulo, titulo = info_aula(v, raiz)
+        texto = v.with_suffix(".txt").read_text(encoding="utf-8").strip()
+        cab = f"# {titulo}\n\n*{raiz.name} › {curso} › {modulo}*\n\n"
+        if len(texto.split()) < 30:
+            v.with_suffix(".md").write_text(cab + "> Transcrição vazia ou muito curta (aula sem fala?). Assista ao vídeo.\n",
+                                            encoding="utf-8")
+            log(f"[{n}/{len(pendentes)}] {v.name}: transcrição curta demais, documento mínimo criado.")
+            continue
+        chave = hashlib.sha1(texto.encode()).hexdigest()
+        log(f"[{n}/{len(pendentes)}] Escrevendo documento: {titulo}")
+        t0 = time.time()
+        if chave in cache:
+            corpo = cache[chave]
+        else:
+            pedacos = partes(texto, PALAVRAS_POR_PARTE)
+            if len(pedacos) > 1:
+                notas = []
+                for i, p in enumerate(pedacos, 1):
+                    log(f"    anotando parte {i}/{len(pedacos)}...")
+                    notas.append(gerar(modelo, PROMPT_NOTAS.format(i=i, n=len(pedacos), titulo=titulo, texto=p)))
+                base = "\n\n".join(notas)
+                # se as anotações ainda forem enormes, encurta antes do documento final
+                if len(base.split()) > PALAVRAS_POR_PARTE * 1.5:
+                    base = "\n\n".join(gerar(modelo, PROMPT_NOTAS.format(i=i, n=2, titulo=titulo, texto=p))
+                                       for i, p in enumerate(partes(base, PALAVRAS_POR_PARTE), 1))
+            else:
+                base = texto
+            corpo = gerar(modelo, PROMPT_DOC.format(titulo=titulo, curso=curso, modulo=modulo, texto=base))
+            cache[chave] = corpo
+        rodape = f"\n\n---\n*Gerado automaticamente a partir da transcrição do vídeo (modelo local {modelo}). Pode conter imprecisões.*\n"
+        tmp = v.with_suffix(".md.parcial")
+        tmp.write_text(cab + corpo + rodape, encoding="utf-8")
+        tmp.rename(v.with_suffix(".md"))
+        log(f"    pronto em {fmt_tempo(time.time() - t0)}")
+
+
+def montar_apostila(videos, raiz):
+    docs = [v.with_suffix(".md") for v in videos if v.with_suffix(".md").exists()]
+    if not docs:
+        return
+    saida = raiz / f"00 - Apostila {raiz.name}.md"
+    partes_txt = [f"# Apostila — {raiz.name}\n\n{len(docs)} aulas.\n"]
+    ultimo_curso = ultimo_mod = None
+    for d in docs:
+        rel = d.relative_to(raiz).parts
+        if len(rel) > 2:
+            if rel[0] != ultimo_curso:
+                partes_txt.append(f"\n# {rel[0]}\n")
+                ultimo_curso, ultimo_mod = rel[0], None
+            if rel[1] != ultimo_mod:
+                partes_txt.append(f"\n## {rel[1]}\n")
+                ultimo_mod = rel[1]
+        conteudo = d.read_text(encoding="utf-8")
+        conteudo = re.sub(r"^# ", "### ", conteudo, count=1)          # título da aula
+        conteudo = re.sub(r"(?m)^## ", "#### ", conteudo)              # seções
+        partes_txt.append(conteudo)
+    saida.write_text("\n".join(partes_txt), encoding="utf-8")
+    log(f"Apostila: {saida}")
+
+
+# ---------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--pasta", default="~/TM Club")
+    ap.add_argument("--trilha", default="Trilha Vendas")
+    ap.add_argument("--whisper", default="small", help="tiny, base, small (padrão), medium, large-v3-turbo")
+    ap.add_argument("--modelo", default=None, help="modelo do Ollama (padrão: escolhido pela memória RAM)")
+    ap.add_argument("--so-transcrever", action="store_true")
+    args = ap.parse_args()
+
+    raiz = Path(args.pasta).expanduser() / args.trilha
+    if not raiz.is_dir():
+        sys.exit(f"Pasta não encontrada: {raiz}")
+    videos = sorted(p for p in raiz.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXT)
+    ram = memoria_gb()
+    modelo = args.modelo or ("qwen2.5:7b" if ram >= 12 else "qwen2.5:3b")
+    log(f"{len(videos)} aulas em {raiz}  |  CPU: {os.cpu_count()} núcleos, RAM: {ram:.0f} GB")
+
+    transcrever_todos(videos, args.whisper)
+    if args.so_transcrever:
+        log("Transcrição concluída (--so-transcrever).")
+        return
+    documentar_todos(videos, raiz, modelo)
+    montar_apostila(videos, raiz)
+    log("Tudo pronto!")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nInterrompido. Rode o mesmo comando de novo para continuar de onde parou.")

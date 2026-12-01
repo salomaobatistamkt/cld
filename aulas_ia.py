@@ -159,6 +159,18 @@ def memoria_gb():
 
 
 # ---------------------------------------------------------------- etapa 1: transcrição
+def carregar_audio(caminho):
+    """Lê o áudio com o ffmpeg (mono, 16 kHz). Evita depender da biblioteca PyAV,
+    cuja versão 19 é incompatível com o faster-whisper 1.2.1."""
+    import subprocess
+    import numpy as np
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(caminho), "-vn", "-ac", "1",
+                        "-ar", "16000", "-f", "f32le", "-"], capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"ffmpeg não conseguiu ler o áudio: {r.stderr.decode(errors='ignore').strip()[:300]}")
+    return np.frombuffer(r.stdout, np.float32)
+
+
 def transcrever_todos(videos, modelo_whisper):
     pendentes = [v for v in videos if not v.with_suffix(".txt").exists()]
     if not pendentes:
@@ -197,7 +209,15 @@ def transcrever_todos(videos, modelo_whisper):
 
         log(f"[{n}/{len(pendentes)}] Transcrevendo: {v.name}")
         t0 = time.time()
-        segmentos, info = modelo.transcribe(str(v), language="pt", vad_filter=True, beam_size=5)
+        try:
+            audio = carregar_audio(v)
+        except RuntimeError as e:
+            log(f"    PULANDO esta aula: {e}")
+            continue
+        if audio.size < 16000:
+            log("    PULANDO esta aula: vídeo sem áudio.")
+            continue
+        segmentos, info = modelo.transcribe(audio, language="pt", vad_filter=True, beam_size=5)
         linhas_srt, paragrafos, atual = [], [], []
         for i, s in enumerate(segmentos, 1):
             texto = s.text.strip()

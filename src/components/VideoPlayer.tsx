@@ -19,35 +19,40 @@ export function watchUrl(v: VideoRef): string {
 }
 
 /**
- * Usa a API real do player do YouTube (não um <iframe src> cru) para poder ouvir o evento
- * onError: quando o dono do vídeo bloqueia a reprodução fora do YouTube (ou o vídeo some),
- * a API dispara esse evento mesmo sem erro de rede, e avisamos o app por postMessage para
- * trocar para o botão "abrir no YouTube" — em vez de mostrar a tela de erro do YouTube.
+ * Monta a URL real de incorporação do YouTube. O WebView navega para ela de verdade
+ * (não é HTML local fingindo uma origem) — é assim que um navegador de celular comum
+ * abriria essa página, com a origem e os cabeçalhos corretos. Carregar um HTML local
+ * com "baseUrl" fingido engana o Android em alguns aparelhos, fazendo o YouTube recusar
+ * vídeos que na verdade não têm nenhuma restrição (foi o que aconteceu com os dois
+ * vídeos que travaram antes).
  */
-function embedHtml(id: string): string {
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#player{position:absolute;inset:0;width:100%;height:100%}</style></head>
-<body><div id="player"></div>
-<script>
-var tag=document.createElement('script');tag.src="https://www.youtube.com/iframe_api";
-document.body.appendChild(tag);
-var ready=false;
-function post(msg){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); }
-window.onYouTubeIframeAPIReady=function(){
-  new YT.Player('player',{
-    videoId:'${id}', playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,origin:'https://www.youtube.com'},
-    events:{
-      onReady:function(){ ready=true; post({type:'ready'}); },
-      onError:function(e){ post({type:'error', code:e.data}); },
-      onStateChange:function(e){ post({type:'state', state:e.data}); }
-    }
-  });
-};
-// se a API nem carregar (rede bloqueada etc.), avisa como erro depois de um tempo
-setTimeout(function(){ if(!ready) post({type:'timeout'}); }, 9000);
-</script>
-</body></html>`;
+function embedUrl(id: string): string {
+  return `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`;
 }
+
+/**
+ * Roda dentro da própria página do YouTube (agora no mesmo documento, sem iframe
+ * cruzando origem) e observa se ela mostra a tela de erro — vídeo removido, privado,
+ * ou bloqueado pelo dono para sites de terceiros. Qualquer um desses casos avisa o
+ * app, que troca para o botão "abrir no YouTube" em vez de mostrar a tela de erro.
+ */
+const DETECT_ERROR_JS = `(function(){
+  function post(msg){ try { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); } catch(e){} }
+  var reported = false;
+  function hasError(){
+    if (document.querySelector('.ytp-error')) return true;
+    var t = (document.body.innerText || '').toLowerCase();
+    return /não está disponível|indisponível|video unavailable|content isn.?t available|watch on youtube|assistir o vídeo no youtube|error code/.test(t);
+  }
+  function check(){
+    if (reported) return;
+    if (hasError()) { reported = true; post({ type: 'error' }); }
+  }
+  check();
+  new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  setInterval(check, 1000);
+  true;
+})();`;
 
 /** Vídeo da técnica: miniatura que vira player dentro do app ao tocar. Shorts ficam em pé (9:16). */
 export function VideoPlayer({ v }: { v: VideoRef }) {
@@ -69,15 +74,14 @@ export function VideoPlayer({ v }: { v: VideoRef }) {
         ) : playing && Platform.OS !== 'web' ? (
           <Animated.View entering={FadeIn} style={{ flex: 1 }}>
             <WebView
-              source={{ html: embedHtml(v.id), baseUrl: 'https://www.youtube.com' }}
+              source={{ uri: embedUrl(v.id) }}
               onError={() => setFailed(true)}
               onHttpError={() => setFailed(true)}
+              injectedJavaScript={DETECT_ERROR_JS}
               onMessage={(e) => {
                 try {
                   const msg = JSON.parse(e.nativeEvent.data);
-                  // 2 = parâmetro inválido · 5 = erro do player HTML5 · 100 = vídeo removido/privado
-                  // 101/150 = o dono bloqueou a reprodução fora do YouTube
-                  if (msg.type === 'error' || msg.type === 'timeout') setFailed(true);
+                  if (msg.type === 'error') setFailed(true);
                 } catch {
                   // ignora mensagens que não sejam JSON
                 }

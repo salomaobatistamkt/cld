@@ -27,7 +27,7 @@ export const VIDEOS: Record<string, VideoRef> = {
   'armlock-pe': {"id": "e0rMKrmZFaE", "title": "Your Arm is MINE 🦾 | Standing Armbar Entry", "channel": "", "views": 1500000, "seconds": 60, "short": true},
   'armlock-saddle': {"id": "1AXix_eKyKc", "title": "Craig Jones - Z-Half Guard Choi Bar / Arm Saddle Armbar (Bringing Leg Over The Head)", "channel": "The Grapplers Guide by Jason Scully", "views": 225125, "seconds": 279, "short": false},
   'ashi-garami': {"id": "pGK9yQBY_f0", "title": "Butterfly Guard into Inside Ashi Garami 🥋 🧙‍♂️", "channel": "", "views": 3000000, "seconds": 60, "short": true},
-  'back-roll': {"id": "SPOjUhjRFrk", "title": "How To Do A Proper BJJ Back Roll", "channel": "Alliance Jiu Jitsu SJC - Irmãos Lisboa", "views": 66484, "seconds": 258, "short": false},
+  'back-roll': {"id": "GmE0m2dxi0Y", "title": "Basic Jiu-Jitsu backward roll", "channel": "Tsunami BJJ", "views": 33122, "seconds": 50, "short": false},
   'baseball-choke': {"id": "KGhJFoGRZ0Y", "title": "How to baseball choke", "channel": "", "views": 14000000, "seconds": 60, "short": true},
   'baseball-choke-cem': {"id": "zoVcUtK-uh4", "title": "Stealthy Grip To Setup Baseball Choke From Side Control", "channel": "Chewjitsu", "views": 263279, "seconds": 319, "short": false},
   'berimbolo': {"id": "rfJqkHmQdDg", "title": "BJJ DE LA RIVA BERIMBOLO TO BACK #jiujitsu #brazilianjiujitsu #bjj #berimbolo #delariva #bayville", "channel": "", "views": 639000, "seconds": 60, "short": true},

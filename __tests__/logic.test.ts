@@ -30,8 +30,8 @@ const ses = (date: string, durationMin = 60, attempts: Session['attempts'] = [])
 });
 
 describe('catálogo de técnicas', () => {
-  test('tem mais de 140 técnicas com ids únicos', () => {
-    expect(TECHNIQUES.length).toBeGreaterThanOrEqual(140);
+  test('tem mais de 300 técnicas com ids únicos', () => {
+    expect(TECHNIQUES.length).toBeGreaterThanOrEqual(300);
     expect(new Set(TECHNIQUES.map((t) => t.id)).size).toBe(TECHNIQUES.length);
   });
   test('toda ligação "leva a" aponta para uma técnica existente', () => {

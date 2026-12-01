@@ -5,7 +5,7 @@ App de Jiu-Jitsu feito com Expo (SDK 58) e TypeScript. Visual escuro inspirado n
 ## Abas
 
 - **Treino** (primeira aba): iniciar treino ao vivo, registrar treino, timer de rounds, semana, sequência, tempo de tatame, foco e últimos treinos.
-- **Técnicas**: 143 técnicas por posição (sem precisar digitar), A Escada por faixa, busca em PT/EN/JP, caminhos, princípios e regras IBJJF. Cada técnica tem um vídeo do YouTube escolhido (até 10 min, Shorts de preferência) tocando dentro do app.
+- **Técnicas**: 318 técnicas por posição (sem precisar digitar), A Escada por faixa, busca em PT/EN/JP, caminhos, princípios e regras IBJJF. Cada técnica tem um vídeo do YouTube escolhido (até 10 min, Shorts de preferência) tocando dentro do app.
 - **Agenda**: calendário, horários fixos com lembrete semanal e foco da semana.
 - **Meu treino**: faixa e graus, números, o que mais encaixa no rola, técnicas em estudo, histórico e biblioteca.
 

@@ -28,6 +28,10 @@ from pathlib import Path
 
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+# preferência de modelos, do melhor para o mais leve (usa o primeiro que já existir no servidor)
+PREFERIDOS = ["qwen2.5:14b", "qwen3:14b", "gemma3:12b", "qwen2.5:7b", "qwen3:8b", "llama3.1:8b",
+              "gemma3:4b", "qwen3:4b", "qwen2.5:3b", "llama3.2:3b"]
+PADRAO_SE_NENHUM = "qwen2.5:7b"
 PALAVRAS_POR_PARTE = 2200   # aulas longas são resumidas em partes
 NUM_CTX = 8192
 
@@ -232,17 +236,19 @@ def ollama(caminho, dados=None, timeout=3600):
         return r.read().decode()
 
 
-def garantir_modelo(modelo):
+def listar_modelos():
     try:
-        tags = json.loads(ollama("/api/tags", timeout=10))
-    except (urllib.error.URLError, OSError):
-        sys.exit("O Ollama não está rodando. Instale/inicie com:\n"
-                 "  curl -fsSL https://ollama.com/install.sh | sh\n"
-                 "e rode este script de novo (ou use --so-transcrever para fazer só a transcrição).")
-    nomes = {m["name"] for m in tags.get("models", [])}
-    if modelo in nomes or f"{modelo}:latest" in nomes:
-        return
-    log(f"Baixando o modelo '{modelo}' no Ollama (só na 1ª vez, alguns GB)...")
+        tags = json.loads(ollama("/api/tags", timeout=15))
+    except (urllib.error.URLError, OSError) as e:
+        sys.exit(f"Não consegui falar com o Ollama em {OLLAMA} ({e}).\n"
+                 "Confira se o túnel SSH para o servidor está aberto em outro terminal\n"
+                 "e se o endereço passado em --ollama está certo.\n"
+                 "(Para só transcrever, sem o Ollama, use --so-transcrever.)")
+    return [m["name"] for m in tags.get("models", [])]
+
+
+def baixar_modelo(modelo):
+    log(f"Baixando o modelo '{modelo}' no servidor Ollama (só na 1ª vez, alguns GB)...")
     req = urllib.request.Request(OLLAMA + "/api/pull", data=json.dumps({"name": modelo}).encode(),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=None) as r:
@@ -260,12 +266,29 @@ def garantir_modelo(modelo):
     print()
 
 
+def escolher_modelo(pedido):
+    nomes = listar_modelos()
+    tem = lambda m: m in nomes or f"{m}:latest" in nomes
+    if pedido:
+        if not tem(pedido):
+            baixar_modelo(pedido)
+        return pedido
+    for m in PREFERIDOS:
+        if tem(m):
+            return m
+    log(f"Nenhum modelo conhecido no servidor (tem: {', '.join(nomes) or 'nenhum'}).")
+    baixar_modelo(PADRAO_SE_NENHUM)
+    return PADRAO_SE_NENHUM
+
+
 def gerar(modelo, prompt):
     resp = json.loads(ollama("/api/generate", {
         "model": modelo, "prompt": prompt, "stream": False,
         "options": {"num_ctx": NUM_CTX, "temperature": 0.3},
     }))
-    return resp.get("response", "").strip()
+    texto = resp.get("response", "")
+    texto = re.sub(r"(?s)<think>.*?</think>", "", texto)   # modelos que "pensam alto" (ex.: qwen3)
+    return texto.strip()
 
 
 def partes(texto, tamanho):
@@ -278,7 +301,8 @@ def documentar_todos(videos, raiz, modelo, prompt_doc):
     if not pendentes:
         log("Documentos: nada pendente.")
         return 0.0
-    garantir_modelo(modelo)
+    modelo = escolher_modelo(modelo)
+    log(f"Modelo usado para os documentos: {modelo} (servidor {OLLAMA})")
     inicio = time.time()
     cache = {}
     for n, v in enumerate(pendentes, 1):
@@ -311,7 +335,7 @@ def documentar_todos(videos, raiz, modelo, prompt_doc):
                 base = texto
             corpo = gerar(modelo, preencher(prompt_doc, titulo=titulo, curso=curso, modulo=modulo, texto=base))
             cache[chave] = corpo
-        rodape = f"\n\n---\n*Gerado automaticamente a partir da transcrição do vídeo (modelo local {modelo}). Pode conter imprecisões.*\n"
+        rodape = f"\n\n---\n*Gerado automaticamente a partir da transcrição do vídeo (modelo {modelo} via Ollama). Pode conter imprecisões.*\n"
         tmp = v.with_suffix(".md.parcial")
         tmp.write_text(cab + corpo + rodape, encoding="utf-8")
         tmp.rename(v.with_suffix(".md"))
@@ -349,7 +373,8 @@ def main():
     ap.add_argument("--pasta", default="~/TM Club")
     ap.add_argument("--trilha", default="Trilha Vendas")
     ap.add_argument("--whisper", default="small", help="tiny, base, small (padrão), medium, large-v3-turbo")
-    ap.add_argument("--modelo", default=None, help="modelo do Ollama (padrão: escolhido pela memória RAM)")
+    ap.add_argument("--modelo", default=None, help="modelo do Ollama (padrão: o melhor que já estiver instalado no servidor)")
+    ap.add_argument("--ollama", default=None, help="endereço do Ollama, ex.: http://127.0.0.1:11435 (túnel SSH para o servidor)")
     ap.add_argument("--so-transcrever", action="store_true")
     ap.add_argument("--limite", type=int, default=0, help="TESTE: processa só as N primeiras aulas e estima o tempo total")
     args = ap.parse_args()
@@ -358,9 +383,15 @@ def main():
     if not raiz.is_dir():
         sys.exit(f"Pasta não encontrada: {raiz}")
     videos = sorted(p for p in raiz.rglob("*") if p.is_file() and p.suffix.lower() in VIDEO_EXT)
-    ram = memoria_gb()
-    modelo = args.modelo or ("qwen2.5:7b" if ram >= 12 else "qwen2.5:3b")
-    log(f"{len(videos)} aulas em {raiz}  |  CPU: {os.cpu_count()} núcleos, RAM: {ram:.0f} GB")
+    global OLLAMA
+    if args.ollama:
+        OLLAMA = args.ollama.rstrip("/")
+    modelo = args.modelo
+    log(f"{len(videos)} aulas em {raiz}  |  CPU deste PC: {os.cpu_count()} núcleos, RAM: {memoria_gb():.0f} GB")
+    if not args.so_transcrever:
+        # confere a conexão com o servidor ANTES de passar horas transcrevendo
+        nomes = listar_modelos()
+        log(f"Ollama do servidor OK ({OLLAMA}); modelos instalados: {', '.join(nomes) or 'nenhum'}")
 
     todos = videos
     if args.limite:

@@ -21,13 +21,14 @@ export function watchUrl(v: VideoRef): string {
 function embedHtml(id: string): string {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>html,body{margin:0;height:100%;background:#000}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
-<body><iframe src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1"
+<body><iframe src="https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&origin=https://www.youtube.com&enablejsapi=1"
 allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
 }
 
 /** Vídeo da técnica: miniatura que vira player dentro do app ao tocar. Shorts ficam em pé (9:16). */
 export function VideoPlayer({ v }: { v: VideoRef }) {
   const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
   const ratio = v.short ? 9 / 16 : 16 / 9;
   const maxH = v.short ? 520 : undefined;
   const meta = `${formatViews(v.views)} visualizações · ${v.short ? 'Short' : `${Math.floor(v.seconds / 60)}:${String(v.seconds % 60).padStart(2, '0')}`}`;
@@ -35,10 +36,19 @@ export function VideoPlayer({ v }: { v: VideoRef }) {
   return (
     <View style={{ gap: 10 }}>
       <View style={{ alignSelf: 'center', width: v.short ? '72%' : '100%', aspectRatio: ratio, maxHeight: maxH, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000', borderWidth: 1, borderColor: colors.borderStrong }}>
-        {playing && Platform.OS !== 'web' ? (
+        {playing && failed ? (
+          <Pressable onPress={() => Linking.openURL(watchUrl(v))} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20 }}>
+            <Ionicons name="logo-youtube" size={42} color="#FF4E45" />
+            <Text style={[type.bodyBold, { textAlign: 'center' }]}>Não foi possível tocar aqui</Text>
+            <Text style={[type.small, { textAlign: 'center' }]}>Toque para abrir no YouTube</Text>
+          </Pressable>
+        ) : playing && Platform.OS !== 'web' ? (
           <Animated.View entering={FadeIn} style={{ flex: 1 }}>
             <WebView
-              source={{ html: embedHtml(v.id), baseUrl: 'https://tatame.app' }}
+              source={{ html: embedHtml(v.id), baseUrl: 'https://www.youtube.com' }}
+              onError={() => setFailed(true)}
+              onHttpError={() => setFailed(true)}
+              userAgent="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
               allowsInlineMediaPlayback
               mediaPlaybackRequiresUserAction={false}
               allowsFullscreenVideo

@@ -189,7 +189,7 @@ export const VIDEOS: Record<string, VideoRef> = {
   'peruvian-necktie': {"id": "RhiSNsZY4cE", "title": "Peruvian Necktie Details", "channel": "", "views": 29000, "seconds": 60, "short": true},
   'postura-base': {"id": "ZLi2e-ub8EQ", "title": "Two simple concepts all beginners should know when starting their jiujitsu journey", "channel": "", "views": 2700000, "seconds": 60, "short": true},
   'postura-guarda': {"id": "KFuqLAGU0rU", "title": "Inside Closed Guard - Good Posture", "channel": "", "views": 14000000, "seconds": 60, "short": true},
-  'puxar-guarda': {"id": "fZ-ya0SAtZE", "title": "Pull guard correctly 🧠 #bteamjiujitsu", "channel": "", "views": 132000, "seconds": 60, "short": true},
+  'puxar-guarda': {"id": "H2udU0rEE4o", "title": "A Simple and Easy Way to Pull Guard in BJJ", "channel": "Stephan Kesting", "views": 122286, "seconds": 174, "short": false},
   'quebra-pegada': {"id": "nBgYDq6DdYM", "title": "Effective grip breaks for BJJ", "channel": "", "views": 68000, "seconds": 60, "short": true},
   'quebra-postura': {"id": "KKxD5kdOkk0", "title": "BJJ Closed Guard Principles", "channel": "Stephan Kesting", "views": 238125, "seconds": 233, "short": false},
   'raspagem-aranha': {"id": "5Z2oJth_i0g", "title": "BJJ Spider guard sweep", "channel": "", "views": 110000, "seconds": 60, "short": true},

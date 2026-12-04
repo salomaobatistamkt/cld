@@ -123,7 +123,7 @@ export const VIDEOS: Record<string, VideoRef> = {
   'fuga-body-triangle': {"id": "dtG7Mqoqax0", "title": "Body Triangle Escape by Gordon Ryan", "channel": "", "views": 56000, "seconds": 60, "short": true},
   'fuga-cem-quilos': {"id": "k0Qz29TdFpU", "title": "Side control escape for any and all levels 🤙🏻", "channel": "", "views": 542000, "seconds": 60, "short": true},
   'fuga-chave-calcanhar': {"id": "uxCWCwnF6EQ", "title": "Heel Hook Escape by Gordon Ryan", "channel": "", "views": 75000, "seconds": 60, "short": true},
-  'fuga-cinquenta': {"id": "IxIkOj0NJi0", "title": "Garry Tonon Teaches His Secret 50/50 Escape - Never Filmed Before", "channel": "Bernardo Faria BJJ Fanatics", "views": 10465, "seconds": 253, "short": false},
+  'fuga-cinquenta': {"id": "s7BJHHCNgj4", "title": "Escape 50/50 and attacking the back - Andre Galvao | Atos Jiu-Jitsu HQ", "channel": "World's Best BJJ Academy", "views": 17187, "seconds": 551, "short": false},
   'fuga-costas': {"id": "a9gvnhoQocE", "title": "Rickson Gracie shows how to escape back control #shorts", "channel": "", "views": 232000, "seconds": 60, "short": true},
   'fuga-costas-bloqueio': {"id": "k-lCzVAzJpg", "title": "Escaping the back . Pay attention to the leg work (Lachlan Giles)", "channel": "Absolute MMA St Kilda - Melbourne", "views": 140482, "seconds": 421, "short": false},
   'fuga-estrangulamento-cruzado': {"id": "Pk0zHmdKV8o", "title": "Easy Cross Collar Choke defence  #jiujitsu #bjj #grappling #submissiongrappling #brazilianjiujitsu", "channel": "", "views": 68000, "seconds": 60, "short": true},

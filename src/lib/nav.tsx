@@ -13,7 +13,8 @@ export type Route =
   | { name: 'history' }
   | { name: 'compose'; sessionId?: string; date?: string; minutes?: number }
   | { name: 'live' }
-  | { name: 'timer' };
+  | { name: 'timer' }
+  | { name: 'exercicios'; group?: 'alongamento' | 'resistencia' };
 
 export interface Nav {
   push: (r: Route) => void;

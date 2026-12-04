@@ -13,6 +13,7 @@ import { NavCtx, Route } from './src/lib/nav';
 import { StoreProvider, useStore } from './src/lib/store';
 import { Agenda } from './src/screens/Agenda';
 import { ComporScreen } from './src/screens/Compor';
+import { ExerciciosScreen } from './src/screens/Exercicios';
 import { IdeasScreen, PathScreen, RulesScreen, TechniqueScreen } from './src/screens/Learn';
 import { BeltScreen, LibraryScreen, MeuTreino } from './src/screens/MeuTreino';
 import { LiveScreen, TimerScreen } from './src/screens/Sessao';
@@ -46,6 +47,8 @@ function RouteView({ r }: { r: Route }) {
       return <LiveScreen />;
     case 'timer':
       return <TimerScreen />;
+    case 'exercicios':
+      return <ExerciciosScreen group={r.group} />;
     default:
       return null;
   }

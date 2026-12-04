@@ -6,6 +6,7 @@ import { Enso, Hanko } from '../components/deco';
 import { Glass, Info } from '../components/glass';
 import { Logo } from '../components/Logo';
 import { Appear, Card, Empty, PressableScale, Screen, SectionLabel, EASE } from '../components/ui';
+import { EXERCISES } from '../data/exercicios';
 import { TECH_BY_ID } from '../data/techniques';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, formatLong, formatMinutes, startOfWeek, toKey, weekKey } from '../lib/dates';
 import { useNav } from '../lib/nav';
@@ -124,6 +125,20 @@ export function Treino() {
             <Text style={[type.small, { fontSize: 11 }]}>{month.length} treinos · 12 semanas</Text>
           </Card>
         </Appear>
+      </View>
+
+      {/* Preparo físico */}
+      <SectionLabel info="Alongamentos para o jiu-jitsu e exercícios para ganhar resistência. Toque num exercício para ver o vídeo.">Preparo físico</SectionLabel>
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        {(['alongamento', 'resistencia'] as const).map((g, i) => (
+          <Appear key={g} index={i} style={{ flex: 1 }}>
+            <Card onPress={() => nav.push({ name: 'exercicios', group: g })} style={{ gap: 6 }}>
+              <Ionicons name={(g === 'alongamento' ? 'body' : 'flame') as never} size={24} color={colors.shu} />
+              <Text style={type.bodyBold}>{g === 'alongamento' ? 'Alongamento' : 'Resistência'}</Text>
+              <Text style={[type.small, { fontSize: 11.5 }]}>{EXERCISES.filter((e) => e.group === g).length} exercícios</Text>
+            </Card>
+          </Appear>
+        ))}
       </View>
 
       {/* Foco */}

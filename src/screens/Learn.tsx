@@ -49,7 +49,7 @@ export function TechniqueScreen({ id }: { id: string }) {
     <Screen
       title={t.name}
       eyebrow={`${SITUATIONS[t.situation]} · ${KINDS[t.kind]}`}
-      subtitle={[t.nameEn, ...t.synonyms].join(' · ')}
+      info={`Também chamada de: ${[t.nameEn, ...t.synonyms].join(', ')}.`}
       onBack={nav.pop}
       right={
         <PressableScale onPress={() => setProgress(id, { inGame: !p.inGame })} style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: p.inGame ? colors.kinSoft : colors.surface2, borderWidth: 1, borderColor: p.inGame ? colors.kin : colors.border }} accessibilityLabel="Estudar no meu treino">
@@ -83,7 +83,7 @@ export function TechniqueScreen({ id }: { id: string }) {
         </Card>
       )}
 
-      <SectionLabel right={<Text style={type.small}>{level}/3</Text>}>
+      <SectionLabel info="Estudei: viu o vídeo e entendeu os detalhes. Fiz drill: repetiu com um parceiro. Tentei no rola: usou num treino de verdade." right={<Text style={type.small}>{level}/3</Text>}>
         Etapas
       </SectionLabel>
       <Card style={{ gap: 2 }}>
@@ -97,13 +97,12 @@ export function TechniqueScreen({ id }: { id: string }) {
                   <Hanko icon={s.icon} size={38} />
                 </Animated.View>
               ) : (
-                <View style={{ width: 38, height: 38, borderRadius: 7, borderWidth: 1.5, borderColor: colors.borderStrong, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 38, height: 38, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={s.icon} size={18} color={colors.textFaint} />
                 </View>
               )}
               <View style={{ flex: 1 }}>
                 <Text style={[type.bodyBold, on && { color: colors.text }]}>{s.label}</Text>
-                <Text style={type.small}>{s.hint}</Text>
               </View>
             </Pressable>
           );
@@ -155,7 +154,7 @@ function Web({ title, list }: { title: string; list: Technique[] }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginTop: space.sm }} contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm }}>
         {list.map((x, i) => (
           <Appear key={x.id} index={i}>
-            <PressableScale onPress={() => nav.push({ name: 'tech', id: x.id })} style={{ width: 150, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 4, minHeight: 96 }}>
+            <PressableScale onPress={() => nav.push({ name: 'tech', id: x.id })} style={{ width: 150, padding: space.md, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', gap: 4, minHeight: 96 }}>
               <Ionicons name={KIND_ICON[x.kind] as never} size={18} color={colors.shu} />
               <Text style={type.bodyBold} numberOfLines={2}>
                 {x.name}
@@ -185,7 +184,7 @@ export function PathScreen({ id }: { id: string }) {
   if (!p) return <Screen title="Caminho" onBack={nav.pop}>{null}</Screen>;
   const done = p.steps.filter((s) => progressLevel(state.progress[s]) === 3).length;
   return (
-    <Screen title={p.title} subtitle={p.subtitle} onBack={nav.pop}>
+    <Screen title={p.title} info={p.subtitle} onBack={nav.pop}>
       <Card style={{ gap: 8 }}>
         <Text style={type.body}>
           {done} de {p.steps.length} técnicas dominadas
@@ -205,7 +204,7 @@ export function IdeasScreen() {
   const nav = useNav();
   const total = IDEA_GROUPS.reduce((a, g) => a + g.ideas.length, 0);
   return (
-    <Screen title="Princípios" subtitle={`${total} ideias em ${IDEA_GROUPS.length} grupos`} onBack={nav.pop}>
+    <Screen title="Princípios" info={`${total} ideias, em ${IDEA_GROUPS.length} grupos, para pensar o jogo.`} onBack={nav.pop}>
       {IDEA_GROUPS.map((g, gi) => (
         <Appear key={g.id} index={gi}>
           <Accordion title={g.title} subtitle={`${g.ideas.length} ideias`} initiallyOpen={gi === 0} left={<Hanko icon={GROUP_ICON[g.id] ?? 'bulb'} size={34} />}>
@@ -234,7 +233,7 @@ export function RulesScreen() {
   const [belt, setBelt] = useState<Belt>(state.profile.belt);
   const order: RuleStatus[] = ['proibido', 'cinza', 'permitido'];
   return (
-    <Screen title="Regras" subtitle="Resumo IBJJF · adulto com kimono" onBack={nav.pop}>
+    <Screen title="Regras" info="Resumo das regras da IBJJF para adulto com kimono. As regras mudam com frequência: antes de competir, confira o livro de regras atual e o regulamento do evento." onBack={nav.pop}>
       <ChipRow>
         {BELTS.map((b) => (
           <Chip key={b} label={beltColors[b].label} active={b === belt} onPress={() => setBelt(b)} />
@@ -260,7 +259,6 @@ export function RulesScreen() {
           </View>
         );
       })}
-      <Text style={[type.small, { color: colors.textFaint }]}>As regras mudam. Antes de competir, confira o livro de regras atual da IBJJF e o regulamento do evento.</Text>
     </Screen>
   );
 }

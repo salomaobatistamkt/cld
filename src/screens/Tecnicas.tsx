@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { Seigaiha } from '../components/deco';
+import { Glass } from '../components/glass';
 import { TechRow } from '../components/TechRow';
 import { Appear, BeltBadge, Card, Chip, ChipRow, PressableScale, ProgressBar, Screen, SectionLabel } from '../components/ui';
 import { PATHS } from '../data/content';
@@ -17,7 +17,7 @@ export const SIT_ORDER: Situation[] = ['EP', 'GF', 'GA', 'MG', 'PA', 'CQ', 'MO',
 
 export function SearchBar({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 14 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 14 }}>
       <Ionicons name="search" size={18} color={colors.textDim} />
       <TextInput
         value={value}
@@ -36,18 +36,17 @@ export function SearchBar({ value, onChange, placeholder }: { value: string; onC
 export function CategoryTile({ sit, onPress, index, count, done, selected }: { sit: Situation; onPress: () => void; index: number; count: number; done?: number; selected?: number }) {
   return (
     <Appear index={index} style={{ width: '48%' }}>
-      <PressableScale onPress={onPress} scaleTo={0.95} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: selected ? colors.shu : colors.border, backgroundColor: colors.surface, padding: space.md, overflow: 'hidden', minHeight: 104 }}>
+      <PressableScale onPress={onPress} scaleTo={0.95}>
+        <Glass tint={selected ? 'shu' : 'neutral'} r={radius.md} style={{ padding: space.md, minHeight: 96 }}>
         <View style={{ position: 'absolute', right: -10, bottom: -12, opacity: 0.12 }}>
           <Ionicons name={SITUATION_META[sit].icon as never} size={78} color={colors.shu} />
         </View>
         <Ionicons name={SITUATION_META[sit].icon as never} size={22} color={colors.shu} />
-        <Text style={[type.bodyBold, { marginTop: 2 }]}>{SITUATIONS[sit]}</Text>
-        <Text style={[type.small, { fontSize: 11.5 }]} numberOfLines={1}>
-          {SITUATION_META[sit].hint}
+        <Text style={[type.bodyBold, { marginTop: 6 }]}>{SITUATIONS[sit]}</Text>
+        <Text style={[type.small, { fontSize: 11, marginTop: 4, color: selected ? colors.shu : colors.textFaint, fontFamily: fonts.bodyBold }]}>
+          {selected ? `${selected} selecionada${selected > 1 ? 's' : ''}` : done !== undefined ? `${done}/${count}` : `${count} técnicas`}
         </Text>
-        <Text style={[type.small, { fontSize: 11, marginTop: 6, color: selected ? colors.shu : colors.textFaint, fontFamily: fonts.bodyBold }]}>
-          {selected ? `${selected} selecionada${selected > 1 ? 's' : ''}` : done !== undefined ? `${done}/${count} concluídas` : `${count} técnicas`}
-        </Text>
+        </Glass>
       </PressableScale>
     </Appear>
   );
@@ -61,7 +60,7 @@ export function Tecnicas() {
   const done = TECHNIQUES.filter((t) => progressLevel(state.progress[t.id]) === 3).length;
 
   return (
-    <Screen title="Técnicas" eyebrow={`${TECHNIQUES.length} técnicas · ${done} dominadas`}>
+    <Screen title="Técnicas" info={`${TECHNIQUES.length} técnicas, ${done} dominadas. Escolha pela posição, busque pelo nome ou siga A Escada, da faixa branca à preta.`}>
       <SearchBar value={query} onChange={setQuery} placeholder="Buscar: triângulo, armbar, juji-gatame…" />
 
       {query.trim() ? (
@@ -92,8 +91,7 @@ export function Tecnicas() {
               );
             })}
             <Appear index={11} style={{ width: '48%' }}>
-              <PressableScale onPress={() => nav.push({ name: 'ladder' })} scaleTo={0.95} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.shuDeep, backgroundColor: '#1A110D', padding: space.md, minHeight: 104, overflow: 'hidden' }}>
-                <Seigaiha opacity={0.1} color={colors.shu} />
+              <PressableScale onPress={() => nav.push({ name: 'ladder' })} scaleTo={0.95} style={{ borderRadius: radius.md, borderWidth: 1, borderColor: colors.shuDeep, backgroundColor: 'rgba(210,69,47,0.14)', padding: space.md, minHeight: 104, overflow: 'hidden' }}>
                 <Ionicons name="podium" size={22} color={colors.shu} />
                 <Text style={[type.bodyBold, { marginTop: 2 }]}>A Escada</Text>
                 <Text style={[type.small, { fontSize: 11.5 }]}>Todas, por faixa</Text>
@@ -150,7 +148,7 @@ export function CategoryScreen({ sit }: { sit: Situation }) {
   const list = TECHNIQUES.filter((t) => t.situation === sit && (!belt || t.belt === belt));
   const kinds = KIND_ORDER.filter((k) => list.some((t) => t.kind === k));
   return (
-    <Screen title={SITUATIONS[sit]} subtitle={SITUATION_META[sit].hint} onBack={nav.pop}>
+    <Screen title={SITUATIONS[sit]} info={SITUATION_META[sit].hint} onBack={nav.pop}>
       <ChipRow>
         <Chip label="Todas" active={!belt} onPress={() => setBelt(null)} />
         {BELTS.map((b) => (
@@ -178,7 +176,7 @@ export function LadderScreen() {
   const nav = useNav();
   const { state } = useStore();
   return (
-    <Screen title="A Escada" subtitle="Ordem sugerida de estudo, da branca à preta" onBack={nav.pop}>
+    <Screen title="A Escada" info="Ordem sugerida de estudo, da faixa branca à preta." onBack={nav.pop}>
       {BELTS.map((b) => {
         const list = TECHNIQUES.filter((t) => t.belt === b);
         const d = list.filter((t) => progressLevel(state.progress[t.id]) === 3).length;

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Hanko } from '../components/deco';
+import { Glass } from '../components/glass';
 import { Appear, Button, Card, Chip, ChipRow, Empty, Field, IconButton, PressableScale, Screen, SectionLabel, Sheet, Stepper, Toggle, EASE } from '../components/ui';
 import { TECH_BY_ID } from '../data/techniques';
 import { MONTHS, WEEKDAYS, WEEKDAYS_SHORT, addDays, formatLong, formatMinutes, fromKey, monthGrid, startOfWeek, toKey, weekKey } from '../lib/dates';
@@ -69,9 +70,9 @@ export function Agenda() {
   };
 
   return (
-    <Screen title="Agenda" eyebrow={nxt ? `Próximo: ${WEEKDAYS[nxt.date.getDay()]} às ${nxt.slot.time}` : 'Organize sua semana de treinos'}>
+    <Screen title="Agenda" info="Escolha o foco da semana, cadastre seus horários fixos (com lembrete) e veja no calendário os dias em que treinou.">
       {/* Foco da semana */}
-      <SectionLabel right={<Text onPress={() => setPicker(true)} style={[type.small, { color: colors.shu, fontFamily: fonts.bodyBold }]}>{focus.length ? 'Trocar' : 'Escolher'}</Text>}>
+      <SectionLabel info="Até 3 técnicas para tentar em todos os treinos desta semana. Ao registrar um treino, marque quantas vezes tentou e encaixou." right={focus.length ? <Text onPress={() => setPicker(true)} style={[type.small, { color: colors.shu, fontFamily: fonts.bodyBold }]}>Trocar</Text> : undefined}>
         Foco da semana
       </SectionLabel>
       {focus.length ? (
@@ -93,9 +94,12 @@ export function Agenda() {
           })}
         </Card>
       ) : (
-        <PressableScale onPress={() => setPicker(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: space.lg, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.shuDeep, backgroundColor: colors.shuSoft }}>
-          <Ionicons name="locate" size={26} color={colors.shu} />
-          <Text style={[type.body, { flex: 1 }]}>Escolha até 3 técnicas para tentar em todos os treinos desta semana.</Text>
+        <PressableScale onPress={() => setPicker(true)}>
+          <Glass tint="shu" r={radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: space.lg }}>
+            <Ionicons name="locate" size={22} color={colors.shu} />
+            <Text style={[type.bodyBold, { flex: 1 }]}>Escolher técnicas</Text>
+            <Ionicons name="add" size={20} color={colors.text} />
+          </Glass>
         </PressableScale>
       )}
 
@@ -210,7 +214,6 @@ export function Agenda() {
       ) : (
         <Empty icon="time-outline" title="Sem horários fixos" text="Cadastre os dias e horários das suas aulas para receber lembretes." action={<Button label="Adicionar horário" icon="add" variant="ghost" onPress={() => setEditing({ ...EMPTY_SLOT })} style={{ marginTop: space.sm }} />} />
       )}
-      {Platform.OS === 'web' ? <Text style={type.small}>Os lembretes funcionam no celular.</Text> : null}
 
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Editar horário' : 'Novo horário'}>
         {editing ? (

@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
-import { Enso, Hanko, Seigaiha } from '../components/deco';
+import { Enso, Hanko } from '../components/deco';
+import { Glass, Info } from '../components/glass';
 import { Logo } from '../components/Logo';
 import { Appear, Card, Empty, PressableScale, Screen, SectionLabel, EASE } from '../components/ui';
 import { TECH_BY_ID } from '../data/techniques';
@@ -38,34 +39,35 @@ export function Treino() {
     : null;
 
   return (
-    <Screen title="Oss! Bora treinar?" eyebrow={`Mangekyou Jiu-Jitsu · ${formatLong(todayKey)}`} right={<Logo size={44} />}>
+    <Screen title="Oss! Bora treinar?">
       {/* Herói: iniciar o treino */}
       <Animated.View entering={FadeInDown.delay(80).duration(500)}>
-        <View style={{ borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.shuDeep, backgroundColor: '#140D0A' }}>
-          <Seigaiha opacity={0.09} color={colors.shu} />
-          <View style={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <Glass tint="shu" r={radius.lg} style={{ padding: space.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
             <PressableScale onPress={() => nav.push({ name: 'live' })} scaleTo={0.93} accessibilityLabel="Iniciar treino">
-              <Enso size={124} progress={trainedToday ? 1 : 0.86} stroke={9}>
-                <Logo size={84} shadow={false} />
+              <Enso size={118} progress={trainedToday ? 1 : 0.86} stroke={8}>
+                <Logo size={80} shadow={false} />
               </Enso>
             </PressableScale>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={[type.label, { color: colors.kin }]}>{trainedToday ? 'Treino de hoje feito' : 'Próximo treino'}</Text>
-              <Text style={type.h2}>{trainedToday ? 'Bom trabalho, descanse bem' : nextLabel ?? 'Treino livre'}</Text>
-              <Text style={type.small}>
-                {nxt ? `${nxt.slot.label} · ${formatMinutes(nxt.slot.durationMin)}` : 'Cronômetro de tatame com a tela sempre acesa.'}
-              </Text>
-              <Text style={[type.small, { color: colors.shu, fontFamily: fonts.bodyBold, marginTop: 2 }]}>Toque no círculo para começar</Text>
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[type.h2, { flexShrink: 1 }]}>{trainedToday ? 'Treino feito' : 'Começar treino'}</Text>
+                <Info
+                  title="Treino ao vivo"
+                  text={'Toque no círculo para iniciar o cronômetro do treino. A tela fica acesa enquanto ele roda e, ao encerrar, o tempo já vai preenchido no registro.' + (nxt ? ` Próximo horário fixo: ${nxt.slot.label}, ${formatMinutes(nxt.slot.durationMin)}.` : '')}
+                />
+              </View>
+              {nextLabel && !trainedToday ? <Text style={type.small}>{nextLabel}</Text> : null}
             </View>
           </View>
-        </View>
+        </Glass>
       </Animated.View>
 
       {/* Ações rápidas */}
       <View style={{ flexDirection: 'row', gap: space.md }}>
-        <QuickAction icon="create" index={1} label="Registrar" hint="treino feito" onPress={() => nav.push({ name: 'compose' })} />
-        <QuickAction icon="timer" index={2} label="Rounds" hint="timer de luta" onPress={() => nav.push({ name: 'timer' })} />
-        <QuickAction icon="book" index={3} label="Técnicas" hint="estudar" onPress={() => nav.goTab('tecnicas')} />
+        <QuickAction icon="create" index={1} label="Registrar" onPress={() => nav.push({ name: 'compose' })} />
+        <QuickAction icon="timer" index={2} label="Rounds" onPress={() => nav.push({ name: 'timer' })} />
+        <QuickAction icon="book" index={3} label="Técnicas" onPress={() => nav.goTab('tecnicas')} />
       </View>
 
       {/* Semana */}
@@ -125,7 +127,7 @@ export function Treino() {
       </View>
 
       {/* Foco */}
-      <SectionLabel right={<Text onPress={() => nav.goTab('agenda')} style={[type.small, { color: colors.shu, fontFamily: fonts.bodyBold }]}>Definir</Text>}>
+      <SectionLabel info="Até 3 técnicas para tentar em todos os treinos da semana. Você escolhe na Agenda e registra as tentativas ao salvar o treino." right={focus.length ? <Text onPress={() => nav.goTab('agenda')} style={[type.small, { color: colors.shu, fontFamily: fonts.bodyBold }]}>Trocar</Text> : undefined}>
         Foco da semana
       </SectionLabel>
       {focus.length ? (
@@ -139,7 +141,13 @@ export function Treino() {
           ))}
         </View>
       ) : (
-        <Text style={type.small}>Escolha até 3 técnicas na Agenda para focar nesta semana.</Text>
+        <PressableScale onPress={() => nav.goTab('agenda')}>
+          <Glass r={radius.md} style={{ paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="locate" size={18} color={colors.shu} />
+            <Text style={[type.bodyBold, { flex: 1 }]}>Definir foco da semana</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+          </Glass>
+        </PressableScale>
       )}
 
       {/* Últimos treinos */}
@@ -155,18 +163,16 @@ export function Treino() {
   );
 }
 
-function QuickAction({ icon, label, hint, onPress, index }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; hint: string; onPress: () => void; index: number }) {
+function QuickAction({ icon, label, onPress, index }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; index: number }) {
   return (
     <Appear index={index} style={{ flex: 1 }}>
-      <Card onPress={onPress} style={{ alignItems: 'flex-start', gap: 4, paddingVertical: space.md }}>
-        <Ionicons name={icon} size={26} color={colors.shu} />
+      <Card onPress={onPress} style={{ alignItems: 'center', gap: 6, paddingVertical: space.md }}>
+        <Ionicons name={icon} size={24} color={colors.shu} />
         <Text style={type.bodyBold}>{label}</Text>
-        <Text style={[type.small, { fontSize: 11 }]}>{hint}</Text>
       </Card>
     </Appear>
   );
 }
-
 
 export function SessionCard({ s, index }: { s: Session; index: number }) {
   const nav = useNav();
@@ -203,7 +209,7 @@ export function HistoryScreen() {
   for (const s of sorted) groups.set(s.date.slice(0, 7), [...(groups.get(s.date.slice(0, 7)) ?? []), s]);
   const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   return (
-    <Screen title="Histórico" subtitle={`${state.sessions.length} treinos registrados`} onBack={nav.pop}>
+    <Screen title="Histórico" info={`${state.sessions.length} treinos registrados.`} onBack={nav.pop}>
       {sorted.length ? (
         [...groups.entries()].map(([ym, list]) => (
           <View key={ym} style={{ gap: space.sm }}>

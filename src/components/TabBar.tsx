@@ -4,6 +4,7 @@ import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-nati
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius } from '../theme';
+import { Glass } from './glass';
 
 export type Tab = 'treino' | 'tecnicas' | 'agenda' | 'meu';
 
@@ -30,7 +31,8 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + 10 }]}>
-      <View style={styles.bar} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width - 12)}>
+      <Glass blur r={radius.lg + 6} style={styles.bar}>
+      <View style={styles.row} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width - 12)}>
         {w ? <Animated.View style={[styles.indicator, { width: itemW }, ind]} /> : null}
         {TABS.map((t) => {
           const active = t.id === tab;
@@ -44,13 +46,14 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
               accessibilityState={{ selected: active }}
             >
               <Ionicons name={active ? t.iconOn : t.icon} size={21} color={active ? colors.onShu : colors.textDim} />
-              <Text style={[styles.label, { color: active ? colors.onShu : colors.textFaint }]} numberOfLines={1}>
+              <Text style={[styles.label, { color: active ? colors.onShu : colors.textDim }]} numberOfLines={1}>
                 {t.label}
               </Text>
             </Pressable>
           );
         })}
       </View>
+      </Glass>
     </View>
   );
 }
@@ -58,19 +61,14 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
   bar: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(20,18,14,0.97)',
-    borderRadius: radius.lg,
-    padding: 6,
-    borderWidth: 1,
-    borderColor: '#3A3127',
     shadowColor: '#000',
-    shadowOpacity: 0.5,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 14,
+    shadowOpacity: 0.45,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
   },
-  indicator: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: radius.md, backgroundColor: colors.shu },
+  row: { flexDirection: 'row', padding: 6 },
+  indicator: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: radius.lg, backgroundColor: 'rgba(210,69,47,0.85)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,200,180,0.55)' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 7 },
   label: { fontFamily: fonts.bodyBold, fontSize: 10.5, marginTop: 3, letterSpacing: 0.3 },
 });

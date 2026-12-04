@@ -1,4 +1,3 @@
-import { YujiMai_400Regular } from '@expo-google-fonts/yuji-mai';
 import { ZenKakuGothicNew_400Regular, ZenKakuGothicNew_500Medium, ZenKakuGothicNew_700Bold } from '@expo-google-fonts/zen-kaku-gothic-new';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInRight } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GlassRoot, TipHost } from './src/components/glass';
 import { Logo } from './src/components/Logo';
 import { LottieAnim } from './src/components/LottieAnim';
 import { Tab, TabBar } from './src/components/TabBar';
@@ -115,6 +115,7 @@ function Root() {
   return (
     <NavCtx.Provider value={nav}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <GlassRoot>
         {top ? (
           <Animated.View key={`${tab}-${stack.length}`} entering={FadeInRight.duration(360).easing(Easing.bezier(0.22, 1, 0.36, 1))} style={{ flex: 1 }}>
             <RouteView r={top} />
@@ -124,6 +125,7 @@ function Root() {
             <TabView tab={tab} />
           </Animated.View>
         )}
+        </GlassRoot>
         <TabBar tab={tab} onChange={onTab} />
       </View>
     </NavCtx.Provider>
@@ -132,7 +134,6 @@ function Root() {
 
 export default function App() {
   const [loaded] = useFonts({
-    YujiMai_400Regular,
     ZenKakuGothicNew_400Regular,
     ZenKakuGothicNew_500Medium,
     ZenKakuGothicNew_700Bold,
@@ -147,7 +148,9 @@ export default function App() {
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="light" />
-        <Root />
+        <TipHost>
+          <Root />
+        </TipHost>
       </StoreProvider>
     </SafeAreaProvider>
   );

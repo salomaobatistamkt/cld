@@ -275,13 +275,10 @@ chave-braco-invertida|Armlock invertido|Reverse armbar|armlock de baixo|A|GF|fin
 cruz-gola-lapela|Cruzado com lapela|Lapel cross choke|lapela cruzada|A|GF|finalizacao|
 bow-and-arrow-guarda|Arco e flecha da guarda|Bow and arrow from guard|arco e flecha de baixo|A|GF|finalizacao|
 raspagem-guarda-fechada-flor|Flor da guarda fechada|Flower sweep closed guard|pêndulo da guarda|A|GF|raspagem|armlock-montada
-laco-montada|Laço da montada|Mount lasso|laço pela montada|A|MO|controle|armlock-montada
+laco-montada|Gift wrap da montada|Mount gift wrap|laço da montada;embrulho;gift wrap|A|MO|controle|armlock-montada
 mount-tecnica|Montada técnica|Technical mount|montada técnica|A|MO|transicao|pegada-costas
-passagem-folha-seca|Passagem folha seca|Leaf pass|folha seca|A|PA|passagem|cem-quilos
-passagem-rasgando|Passagem rasgando|Tear pass|rasgando|A|PA|passagem|cem-quilos
 passagem-pilha|Passagem pilha (stack)|Stack pass|empilhando|A|PA|passagem|cem-quilos
 passagem-hug|Passagem abraço (hug)|Hug pass|abraço|A|PA|passagem|cem-quilos
-passagem-pe-no-quadril|Passagem controlando o pé|Foot pin pass|prender o pé|A|PA|passagem|cem-quilos,meia-guarda-por-cima
 estrangulamento-cabeca-braco|Cabeça e braço (head and arm)|Head and arm choke|estrangulamento cabeça e braço|A|CQ|finalizacao|
 cem-quilos-reverso|Cem quilos reverso|Reverse side control|kesa invertido|A|CQ|controle|norte-sul
 hip-switch|Troca de quadril (hip switch)|Hip switch|virar o quadril|A|CQ|transicao|montada

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Belt, beltColors, colors, fonts, radius, space, type } from '../theme';
-import { BrushStroke, EnsoMark, Seigaiha } from './deco';
+import { Backdrop, Glass, Info } from './glass';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -65,13 +65,17 @@ export function Appear({ children, index = 0, style }: { children: React.ReactNo
 export function Screen({
   title,
   subtitle,
+  info,
   eyebrow,
   right,
   onBack,
   children,
 }: {
   title: string;
+  /** texto pequeno sob o título (use pouco; prefira `info`) */
   subtitle?: string;
+  /** explicação que aparece no balão do "?" ao lado do título */
+  info?: string;
   eyebrow?: string;
   right?: React.ReactNode;
   onBack?: () => void;
@@ -80,10 +84,9 @@ export function Screen({
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
+      <Backdrop />
       <ScrollView contentContainerStyle={{ paddingBottom: 150 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={[styles.header, { paddingTop: insets.top + space.md }]}>
-          <Seigaiha opacity={0.05} />
-          <EnsoMark size={onBack ? 140 : 180} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             {onBack ? (
               <PressableScale onPress={onBack} style={styles.back} accessibilityLabel="Voltar">
@@ -95,10 +98,12 @@ export function Screen({
           </View>
           <Animated.View entering={FadeInDown.duration(520).easing(EASE)}>
             {eyebrow ? <Text style={[type.label, { color: colors.kin, marginTop: space.sm }]}>{eyebrow}</Text> : null}
-            <Text style={[onBack ? type.h1 : type.hero, { marginTop: 4 }]} numberOfLines={3}>
-              {title}
-            </Text>
-            <BrushStroke width={onBack ? 64 : 84} thickness={4} style={{ marginTop: 6 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <Text style={[onBack ? type.h1 : type.hero, { flexShrink: 1 }]} numberOfLines={3}>
+                {title}
+              </Text>
+              {info ? <Info text={info} title={title} /> : null}
+            </View>
             {subtitle ? <Text style={[type.small, { marginTop: 8 }]}>{subtitle}</Text> : null}
           </Animated.View>
         </View>
@@ -109,21 +114,27 @@ export function Screen({
 }
 
 export function Card({ children, style, onPress, tone }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; tone?: 'shu' | 'kin' }) {
-  const toneStyle = tone === 'shu' ? { borderColor: colors.shuDeep, backgroundColor: '#1A110D' } : tone === 'kin' ? { borderColor: '#5A4A2A' } : null;
+  const g = (
+    <Glass tint={tone === 'shu' ? 'shu' : 'neutral'} r={radius.md} style={[styles.card, style]}>
+      {children}
+    </Glass>
+  );
   if (onPress)
     return (
-      <PressableScale onPress={onPress} style={[styles.card, toneStyle, style]} scaleTo={0.98}>
-        {children}
+      <PressableScale onPress={onPress} scaleTo={0.98}>
+        {g}
       </PressableScale>
     );
-  return <View style={[styles.card, toneStyle, style]}>{children}</View>;
+  return g;
 }
 
-export function SectionLabel({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+export function SectionLabel({ children, right, info }: { children: React.ReactNode; right?: React.ReactNode; info?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.lg, gap: 8 }}>
       <View style={{ width: 7, height: 7, borderRadius: 1.5, backgroundColor: colors.shu, transform: [{ rotate: '45deg' }] }} />
-      <Text style={[type.label, { flex: 1, color: colors.textDim }]}>{children}</Text>
+      <Text style={[type.label, { color: colors.textDim }]}>{children}</Text>
+      {info ? <Info text={info} size={18} /> : null}
+      <View style={{ flex: 1 }} />
       {right}
     </View>
   );
@@ -295,8 +306,8 @@ export function Sheet({ visible, onClose, title, children, footer }: { visible: 
           <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
             <Pressable style={styles.backdrop} onPress={onClose} />
           </Animated.View>
-          <Animated.View entering={SlideInDown.duration(380).easing(EASE)} exiting={SlideOutDown.duration(240).easing(Easing.in(Easing.cubic))} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
-            <Seigaiha opacity={0.04} />
+          <Animated.View entering={SlideInDown.duration(380).easing(EASE)} exiting={SlideOutDown.duration(240).easing(Easing.in(Easing.cubic))} style={styles.sheetWrap}>
+            <Glass blur={Platform.OS === 'ios'} tint="strong" r={radius.lg} style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}>
             <View style={styles.grabber} />
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.md, gap: 10 }}>
               <Text style={[type.h2, { flex: 1 }]}>{title}</Text>
@@ -306,6 +317,7 @@ export function Sheet({ visible, onClose, title, children, footer }: { visible: 
               {children}
             </ScrollView>
             {footer}
+            </Glass>
           </Animated.View>
         </View>
       ) : null}
@@ -340,32 +352,35 @@ export function Stepper({ value, onChange, min = 0, max = 999, step = 1, format 
 
 export function Empty({ icon, title, text, action }: { icon: IconName; title: string; text: string; action?: React.ReactNode }) {
   return (
-    <View style={[styles.card, { alignItems: 'center', paddingVertical: space.xxl, gap: space.sm, borderStyle: 'dashed' }]}>
-      <Ionicons name={icon} size={36} color={colors.textFaint} />
-      <Text style={type.h3}>{title}</Text>
-      <Text style={[type.small, { textAlign: 'center', maxWidth: 280 }]}>{text}</Text>
+    <Glass r={radius.md} style={[styles.card, { alignItems: 'center', paddingVertical: space.xl, gap: space.sm }]}>
+      <Ionicons name={icon} size={30} color={colors.textFaint} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={type.h3}>{title}</Text>
+        <Info text={text} title={title} size={18} />
+      </View>
       {action}
-    </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: space.lg, paddingBottom: space.lg, overflow: 'hidden' },
-  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
-  card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: space.lg, borderWidth: 1, borderColor: colors.border },
-  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  card: { padding: space.lg },
+  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.07)' },
   chipActive: { backgroundColor: colors.shu, borderColor: colors.shu },
   chipText: { color: colors.textDim, fontSize: 13, fontFamily: fonts.bodyBold },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 20, borderRadius: radius.md },
-  iconBtn: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
+  iconBtn: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
   track: { backgroundColor: colors.surface3, overflow: 'hidden' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   switch: { width: 46, height: 26, borderRadius: 13, padding: 3 },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)' },
-  sheet: { maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.borderStrong, overflow: 'hidden' },
+  sheetWrap: { maxHeight: '90%' },
+  sheet: { padding: space.lg, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   grabber: { alignSelf: 'center', width: 44, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, marginBottom: space.md },
-  input: { backgroundColor: colors.surface2, color: colors.text, borderRadius: radius.sm, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: fonts.body, borderWidth: 1, borderColor: colors.border },
+  input: { backgroundColor: 'rgba(255,255,255,0.06)', color: colors.text, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: fonts.body, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

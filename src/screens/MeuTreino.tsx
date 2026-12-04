@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
-import { Hanko, Seigaiha } from '../components/deco';
+import { Hanko } from '../components/deco';
 import { TechRow } from '../components/TechRow';
 import { Appear, BeltBadge, Button, Card, Empty, Field, IconButton, PressableScale, ProgressBar, Screen, SectionLabel, Sheet, Stepper } from '../components/ui';
 import { SITUATIONS, Situation, TECHNIQUES, TECH_BY_ID } from '../data/techniques';
@@ -40,11 +40,10 @@ export function MeuTreino() {
   for (const t of mine) bySit.set(t.situation, [...(bySit.get(t.situation) ?? []), t]);
 
   return (
-    <Screen title="Meu treino" eyebrow="Seu caminho no tatame">
+    <Screen title="Meu treino" info="Sua faixa, seus números, o que mais encaixa no rola e as técnicas que você está estudando.">
       {/* Faixa */}
       <Appear index={0}>
-        <PressableScale onPress={() => nav.push({ name: 'belt' })} scaleTo={0.98} style={{ borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, padding: space.lg, gap: space.lg }}>
-          <Seigaiha opacity={0.06} />
+        <PressableScale onPress={() => nav.push({ name: 'belt' })} scaleTo={0.98} style={{ borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.06)', padding: space.lg, gap: space.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <Hanko icon="ribbon" size={52} />
             <View style={{ flex: 1 }}>
@@ -82,7 +81,7 @@ export function MeuTreino() {
         </Appear>
       </View>
 
-      <SectionLabel>O que mais encaixa no rola</SectionLabel>
+      <SectionLabel info="Ranking das técnicas com mais acertos. Ao registrar um treino, marque as técnicas que tentou e quantas vezes encaixou.">O que mais encaixa no rola</SectionLabel>
       {ranked.length ? (
         <Card style={{ gap: space.md }}>
           {ranked.map(([id, v], i) => {
@@ -103,7 +102,7 @@ export function MeuTreino() {
           })}
         </Card>
       ) : (
-        <Text style={type.small}>Ao registrar um treino, marque as técnicas que tentou e quantas encaixou. O ranking aparece aqui.</Text>
+        <Text style={type.small}>Nada registrado ainda.</Text>
       )}
 
       <SectionLabel>Estudando agora</SectionLabel>
@@ -187,7 +186,7 @@ export function LibraryScreen() {
   };
 
   return (
-    <Screen title="Biblioteca" subtitle="Seus vídeos em pastas" onBack={nav.pop} right={<IconButton icon="folder-open-outline" label="Nova pasta" onPress={() => setNewFolder(true)} />}>
+    <Screen title="Biblioteca" info="Seus vídeos salvos, organizados em pastas." onBack={nav.pop} right={<IconButton icon="folder-open-outline" label="Nova pasta" onPress={() => setNewFolder(true)} />}>
       {state.folders.map((f, i) => (
         <Appear key={f.id} index={i}>
           <Card style={{ gap: space.sm }}>
@@ -221,7 +220,7 @@ export function LibraryScreen() {
                 </Pressable>
               ))
             ) : (
-              <Text style={type.small}>Pasta vazia. Salve vídeos pela ficha da técnica ou cole um link.</Text>
+              <Text style={type.small}>Pasta vazia.</Text>
             )}
           </Card>
         </Appear>

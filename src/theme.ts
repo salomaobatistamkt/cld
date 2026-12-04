@@ -31,10 +31,10 @@ export const colors = {
 };
 
 export const fonts = {
-  // Yuji Mai: traço de pincel com cara oriental, escrevendo em português
-  display: 'YujiMai_400Regular',
-  displayHeavy: 'YujiMai_400Regular',
-  displayRegular: 'YujiMai_400Regular',
+  // Uma família só em todo o app (Zen Kaku Gothic New), títulos em negrito
+  display: 'ZenKakuGothicNew_700Bold',
+  displayHeavy: 'ZenKakuGothicNew_700Bold',
+  displayRegular: 'ZenKakuGothicNew_500Medium',
   body: 'ZenKakuGothicNew_400Regular',
   bodyMedium: 'ZenKakuGothicNew_500Medium',
   bodyBold: 'ZenKakuGothicNew_700Bold',
@@ -59,9 +59,9 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const radius = { sm: 6, md: 12, lg: 18, pill: 999 };
 
 export const type = {
-  hero: { fontFamily: fonts.displayHeavy, fontSize: 34, color: colors.text, letterSpacing: 0.3, lineHeight: 46 },
-  h1: { fontFamily: fonts.display, fontSize: 29, color: colors.text, lineHeight: 40 },
-  h2: { fontFamily: fonts.display, fontSize: 21, color: colors.text, lineHeight: 30 },
+  hero: { fontFamily: fonts.displayHeavy, fontSize: 32, color: colors.text, letterSpacing: -0.4, lineHeight: 40 },
+  h1: { fontFamily: fonts.display, fontSize: 27, color: colors.text, letterSpacing: -0.3, lineHeight: 34 },
+  h2: { fontFamily: fonts.display, fontSize: 20, color: colors.text, letterSpacing: -0.2, lineHeight: 26 },
   h3: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.text, lineHeight: 22 },
   body: { fontFamily: fonts.body, fontSize: 15, color: colors.text, lineHeight: 22 },
   bodyBold: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text, lineHeight: 22 },

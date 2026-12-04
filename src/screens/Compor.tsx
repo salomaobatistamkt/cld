@@ -120,7 +120,7 @@ export function ComporScreen({ sessionId, date, minutes }: { sessionId?: string;
                     <Hanko text={e.k} size={42} rotate={i % 2 ? 3 : -4} color={i + 1 === s.effort ? colors.shu : colors.shuDeep} />
                   </Animated.View>
                 ) : (
-                  <View style={{ width: 42, height: 42, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 42, height: 42, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ fontFamily: fonts.displayHeavy, fontSize: 20, color: colors.textFaint }}>{e.k}</Text>
                   </View>
                 )}
@@ -299,10 +299,10 @@ export function TechPicker({
 }
 
 const styles = StyleSheet.create({
-  day: { width: 54, paddingVertical: 10, alignItems: 'center', borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 2 },
+  day: { width: 54, paddingVertical: 10, alignItems: 'center', borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', gap: 2 },
   dayOn: { backgroundColor: colors.shu, borderColor: colors.shu },
   addTech: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 18, borderRadius: radius.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.shuDeep, backgroundColor: colors.shuSoft },
-  check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.shu, borderColor: colors.shu },
 });
 

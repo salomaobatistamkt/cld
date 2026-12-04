@@ -19,40 +19,33 @@ export function watchUrl(v: VideoRef): string {
 }
 
 /**
- * Monta a URL real de incorporação do YouTube. O WebView navega para ela de verdade
- * (não é HTML local fingindo uma origem) — é assim que um navegador de celular comum
- * abriria essa página, com a origem e os cabeçalhos corretos. Carregar um HTML local
- * com "baseUrl" fingido engana o Android em alguns aparelhos, fazendo o YouTube recusar
- * vídeos que na verdade não têm nenhuma restrição (foi o que aconteceu com os dois
- * vídeos que travaram antes).
+ * Página do player. O YouTube exige que o player embutido se identifique (cabeçalho Referer
+ * e parâmetro origin) com uma origem https que NÃO seja o próprio youtube.com — sem isso ele
+ * mostra "erro 152/153" para qualquer vídeo. Por isso a página é carregada com baseUrl
+ * em PLAYER_ORIGIN, com política de referrer que envia essa origem, e usa a API oficial
+ * (YT.Player), que também avisa quando um vídeo foi removido ou bloqueado pelo dono.
  */
-function embedUrl(id: string): string {
-  return `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1`;
-}
+const PLAYER_ORIGIN = 'https://mangekyou.app';
 
-/**
- * Roda dentro da própria página do YouTube (agora no mesmo documento, sem iframe
- * cruzando origem) e observa se ela mostra a tela de erro — vídeo removido, privado,
- * ou bloqueado pelo dono para sites de terceiros. Qualquer um desses casos avisa o
- * app, que troca para o botão "abrir no YouTube" em vez de mostrar a tela de erro.
- */
-const DETECT_ERROR_JS = `(function(){
-  function post(msg){ try { window.ReactNativeWebView.postMessage(JSON.stringify(msg)); } catch(e){} }
-  var reported = false;
-  function hasError(){
-    if (document.querySelector('.ytp-error')) return true;
-    var t = (document.body.innerText || '').toLowerCase();
-    return /não está disponível|indisponível|video unavailable|content isn.?t available|watch on youtube|assistir o vídeo no youtube|error code/.test(t);
-  }
-  function check(){
-    if (reported) return;
-    if (hasError()) { reported = true; post({ type: 'error' }); }
-  }
-  check();
-  new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  setInterval(check, 1000);
-  true;
-})();`;
+function playerHtml(id: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
+<body><div id="p"></div><script>
+function post(m){ try { window.ReactNativeWebView.postMessage(JSON.stringify(m)); } catch(e){} }
+var t=document.createElement('script'); t.src='https://www.youtube.com/iframe_api'; document.head.appendChild(t);
+window.onYouTubeIframeAPIReady=function(){
+  new YT.Player('p',{ width:'100%', height:'100%', videoId:'${id}',
+    playerVars:{ autoplay:1, playsinline:1, rel:0, modestbranding:1, iv_load_policy:3, origin:'${PLAYER_ORIGIN}', widget_referrer:'${PLAYER_ORIGIN}' },
+    events:{
+      onReady:function(e){ post({type:'ready'}); e.target.playVideo(); },
+      onError:function(e){ post({type:'error', code:e.data}); }
+    }
+  });
+};
+</script></body></html>`;
+}
 
 /** Vídeo da técnica: miniatura que vira player dentro do app ao tocar. Shorts ficam em pé (9:16). */
 export function VideoPlayer({ v }: { v: VideoRef }) {
@@ -64,7 +57,7 @@ export function VideoPlayer({ v }: { v: VideoRef }) {
 
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ alignSelf: 'center', width: v.short ? '72%' : '100%', aspectRatio: ratio, maxHeight: maxH, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000', borderWidth: 1, borderColor: colors.borderStrong }}>
+      <View style={{ alignSelf: 'center', width: v.short ? '72%' : '100%', aspectRatio: ratio, maxHeight: maxH, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
         {playing && failed ? (
           <Pressable onPress={() => Linking.openURL(watchUrl(v))} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20 }}>
             <Ionicons name="logo-youtube" size={42} color="#FF4E45" />
@@ -74,13 +67,13 @@ export function VideoPlayer({ v }: { v: VideoRef }) {
         ) : playing && Platform.OS !== 'web' ? (
           <Animated.View entering={FadeIn} style={{ flex: 1 }}>
             <WebView
-              source={{ uri: embedUrl(v.id) }}
+              source={{ html: playerHtml(v.id), baseUrl: `${PLAYER_ORIGIN}/` }}
+              originWhitelist={['*']}
               onError={() => setFailed(true)}
-              onHttpError={() => setFailed(true)}
-              injectedJavaScript={DETECT_ERROR_JS}
               onMessage={(e) => {
                 try {
                   const msg = JSON.parse(e.nativeEvent.data);
+                  // 100 = removido/privado · 101/150 = dono bloqueou fora do YouTube
                   if (msg.type === 'error') setFailed(true);
                 } catch {
                   // ignora mensagens que não sejam JSON
@@ -124,7 +117,7 @@ export function VideoPlayer({ v }: { v: VideoRef }) {
             {meta}
           </Text>
         </View>
-        <PressableScale onPress={() => Linking.openURL(watchUrl(v))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong }}>
+        <PressableScale onPress={() => Linking.openURL(watchUrl(v))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
           <Ionicons name="logo-youtube" size={15} color="#FF4E45" />
           <Text style={[type.small, { color: colors.text, fontFamily: fonts.bodyBold }]}>YouTube</Text>
         </PressableScale>

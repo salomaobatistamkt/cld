@@ -4,7 +4,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Text, Vibration, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
-import { Enso, Seigaiha } from '../components/deco';
+import { Enso } from '../components/deco';
 import { Logo } from '../components/Logo';
 import { Button, Card, Screen, SectionLabel, Stepper, Toggle, EASE } from '../components/ui';
 import { formatClock, toKey } from '../lib/dates';
@@ -65,10 +65,9 @@ export function LiveScreen() {
   };
 
   return (
-    <Screen title="Treino ao vivo" subtitle="A tela fica acesa enquanto o cronômetro roda" onBack={nav.pop}>
+    <Screen title="Treino ao vivo" info="Cronômetro do treino. A tela fica acesa enquanto ele roda. Ao encerrar, o tempo já vai preenchido no registro." onBack={nav.pop}>
       {running ? <KeepAwake /> : null}
       <Card style={{ alignItems: 'center', paddingVertical: space.xl, overflow: 'hidden' }}>
-        <Seigaiha opacity={running ? 0.08 : 0.04} color={colors.shu} />
         <Enso size={260} progress={progress} stroke={12} duration={500}>
           <Logo size={78} spin={running} fast shadow={false} />
           <Text style={[type.label, { color: running ? colors.shu : colors.textDim, marginTop: 8 }]}>{running ? 'Treinando' : elapsed ? 'Pausado' : 'Pronto'}</Text>
@@ -167,7 +166,6 @@ export function TimerScreen() {
     <Screen title="Timer de rounds" onBack={nav.pop}>
       {running ? <KeepAwake /> : null}
       <Card style={{ alignItems: 'center', paddingVertical: space.xl, overflow: 'hidden', borderColor: running ? ph.color : colors.border }}>
-        <Seigaiha opacity={running ? 0.08 : 0.03} color={ph.color} />
         <Enso size={270} progress={progress} color={idle ? colors.shu : ph.color} stroke={12} duration={250}>
           <Animated.View key={st.phase + idle} entering={ZoomIn.duration(320).easing(EASE)}>
             <Ionicons name={idle ? 'hand-left' : ph.icon} size={34} color={idle ? colors.shu : ph.color} />

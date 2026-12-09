@@ -1,0 +1,25 @@
+{
+  "shopee_app_id": "SEU_APP_ID_AQUI",
+  "shopee_secret": "SUA_CHAVE_SECRETA_AQUI",
+
+  "telegram_token": "TOKEN_DO_BOTFATHER_AQUI",
+  "telegram_chat_id": "SEU_CHAT_ID_AQUI",
+
+  "produtos_por_dia": 15,
+  "produtos_por_execucao": 5,
+
+  "palavras_chave": ["fone bluetooth", "organizador", "cozinha", "maquiagem", "acessorios celular"],
+  "paginas_por_palavra": 2,
+  "ordenacao": 2,
+
+  "filtros": {
+    "comissao_minima_pct": 5,
+    "vendas_minimas": 200,
+    "nota_minima": 4.6,
+    "preco_minimo": 10,
+    "preco_maximo": 200
+  },
+
+  "usar_ia_local": true,
+  "modelo_ia": "qwen2.5:1.5b"
+}

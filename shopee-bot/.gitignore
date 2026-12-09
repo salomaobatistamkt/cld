@@ -1,4 +1,5 @@
 config.json
-enviados.json
-bot.log
+config.json.bak
+config.json.tmp
+dados/
 __pycache__/

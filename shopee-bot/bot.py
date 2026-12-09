@@ -232,7 +232,37 @@ def perguntar(texto, padrao=""):
 # =====================================================================
 # Configuracao
 # =====================================================================
+VARIAVEIS_AMBIENTE = {
+    "GARIMPEIRO_SHOPEE_APP_ID": "shopee_app_id",
+    "GARIMPEIRO_SHOPEE_SECRET": "shopee_secret",
+    "GARIMPEIRO_TELEGRAM_TOKEN": "telegram_token",
+    "GARIMPEIRO_TELEGRAM_DESTINO": "telegram_destino",
+    "GARIMPEIRO_TELEGRAM_ADMIN": "telegram_admin",
+    "GARIMPEIRO_PRODUTOS_POR_DIA": "produtos_por_dia",
+    "GARIMPEIRO_PALAVRAS_CHAVE": "palavras_chave",
+    "GARIMPEIRO_INTERVALO_MINUTOS": "intervalo_minutos",
+    "GARIMPEIRO_USAR_IA": "usar_ia_local",
+}
+
+
+def config_do_ambiente():
+    """Modo nuvem (GitHub Actions): chaves vem dos Secrets, nao de arquivo."""
+    usuario = {}
+    for var, chave in VARIAVEIS_AMBIENTE.items():
+        valor = os.environ.get(var, "").strip()
+        if not valor:
+            continue
+        if chave == "usar_ia_local":
+            valor = valor.lower() in ("1", "true", "sim", "s", "yes")
+        usuario[chave] = valor
+    return usuario
+
+
 def carregar_config(exigir=True):
+    ambiente = config_do_ambiente()
+    if ambiente.get("shopee_app_id") or ambiente.get("telegram_token"):
+        base = ler_json(ARQ_CONFIG, {}) if os.path.exists(ARQ_CONFIG) else {}
+        return normalizar_config(mesclar(mesclar(PADRAO, base), ambiente))
     if not os.path.exists(ARQ_CONFIG):
         if exigir:
             sair("Ainda nao configurado. Rode:   python bot.py configurar")
@@ -967,8 +997,10 @@ def ciclo(cfg, estado, shopee, tg, forcar=0, palavra=None):
     else:
         pool = carregar_pool()
         produtos = pool.get("produtos") or []
-        velho = time.time() - pool.get("coletado_em", 0) > cfg["atualizar_lista_horas"] * 3600
-        if velho or not produtos:
+        coletado = pool.get("coletado_em", 0)
+        velho = time.time() - coletado > cfg["atualizar_lista_horas"] * 3600
+        outro_dia = datetime.fromtimestamp(coletado).date() != agora().date() if coletado else True
+        if velho or outro_dia or not produtos:  # todo dia comeca com as melhores ofertas frescas
             produtos = coletar(cfg, shopee, estado)
             salvar_json(ARQ_POOL, {"coletado_em": time.time(), "produtos": produtos})
             recem_coletado = True
@@ -1497,8 +1529,8 @@ def diagnostico():
         data = h.get("date")
         if data:
             dif = abs(email.utils.parsedate_to_datetime(data).timestamp() - time.time())
-            (ok if dif < 120 else ruim)(f"Relogio do celular: diferenca de {dif:.0f}s"
-                                         + ("" if dif < 120 else " (ative data/hora automatica no Android)"))
+            (ok if dif < 120 else ruim)(f"Relogio do aparelho: diferenca de {dif:.0f}s"
+                                         + ("" if dif < 120 else " (o bot compensa sozinho; no celular ative data/hora automatica)"))
     except (ErroRede, TypeError, ValueError):
         pass
 
@@ -1529,6 +1561,14 @@ def diagnostico():
     else:
         ok("IA local: desligada (legenda padrao)")
 
+    if os.environ.get("GITHUB_ACTIONS"):
+        ok("Rodando na nuvem do GitHub (agendado de hora em hora, 8h-22h)")
+        print()
+        try:
+            tg.texto(cfg["telegram_admin"], "🩺 Diagnostico:\n" + "\n".join(linhas))
+        except (ErroTelegram, ErroRede):
+            pass
+        return
     pid = pid_rodando()
     (ok if pid else ruim)("Servico: " + (f"rodando (processo {pid})" if pid else "PARADO. Rode: python bot.py iniciar"))
     boot = os.path.expanduser("~/.termux/boot/garimpeiro.sh")
@@ -1586,6 +1626,69 @@ def simular():
 
 
 # =====================================================================
+# Modo nuvem (GitHub Actions): uma execucao por hora
+# =====================================================================
+def rodar_ciclo_unico():
+    """Executa um ciclo e sai. Usado pelo agendador do GitHub de hora em hora."""
+    cfg = carregar_config()
+    faltando = [n for n, k in (("SHOPEE_APP_ID", "shopee_app_id"), ("SHOPEE_SECRET", "shopee_secret"),
+                               ("TELEGRAM_TOKEN", "telegram_token"), ("TELEGRAM_ADMIN", "telegram_admin"))
+                if not cfg[k]]
+    if faltando:
+        sair("Faltam os Secrets no GitHub: " + ", ".join(faltando)
+             + "\n(GitHub > Settings > Secrets and variables > Actions > New repository secret)")
+    estado = carregar_estado()
+    shopee = Shopee(cfg["shopee_app_id"], cfg["shopee_secret"])
+    tg = Telegram(cfg["telegram_token"])
+    codigo = 0
+    try:
+        processar_comandos(tg, cfg, estado, shopee, espera=0)
+        n = ciclo(cfg, estado, shopee, tg)
+        log(f"Ciclo concluido: {n} enviados agora; hoje {estado['enviados_hoje']}/{cfg['produtos_por_dia']}.")
+        resumo_diario(tg, cfg, estado)
+    except ErroShopee as e:
+        alertar(tg, cfg, estado, f"shopee{e.codigo}", e.explicacao())
+        codigo = 1 if e.fatal else 0
+    except ErroTelegram as e:
+        log(f"Telegram: {e}")
+        codigo = 1 if e.fatal else 0
+    except ErroRede as e:
+        log(f"Sem conexao ({e}); a proxima hora recupera.")
+    finally:
+        salvar_estado(estado, cfg)
+    sys.exit(codigo)
+
+
+def descobrir_chat():
+    """Lista os chats que falaram com o bot (para achar o ID do seu privado e do canal)."""
+    cfg = carregar_config(exigir=False)
+    token = cfg["telegram_token"] or os.environ.get("GARIMPEIRO_TELEGRAM_TOKEN", "")
+    if not token:
+        sair("Configure o Secret TELEGRAM_TOKEN primeiro.")
+    tg = Telegram(token)
+    try:
+        tg.chamar("deleteWebhook", {})
+        ups = tg.chamar("getUpdates", {"timeout": 0, "allowed_updates": ["message", "channel_post", "my_chat_member"]})
+    except (ErroTelegram, ErroRede) as e:
+        sair(f"Nao consegui ler o Telegram: {e}")
+    vistos = {}
+    for u in ups or []:
+        for chave in ("message", "channel_post", "my_chat_member"):
+            chat = (u.get(chave) or {}).get("chat")
+            if chat:
+                vistos[str(chat["id"])] = (chat.get("type"), chat.get("title") or chat.get("first_name") or "",
+                                           chat.get("username") or "")
+    if not vistos:
+        sair("Nenhuma conversa encontrada. Envie /start para o bot no Telegram e poste algo no canal "
+             "(com o bot ja como ADMIN), depois rode de novo.")
+    print("\nCHATS ENCONTRADOS:\n")
+    for cid, (tipo, nome, user) in vistos.items():
+        papel = "-> use como TELEGRAM_ADMIN" if tipo == "private" else "-> use como TELEGRAM_DESTINO"
+        print(f"  {cid:>16}  {tipo:<10} {nome} {('@' + user) if user else ''}  {papel}")
+    print()
+
+
+# =====================================================================
 def main():
     args = sys.argv[1:]
     cmd = (args[0] if args else "ajuda").lower().lstrip("-")
@@ -1615,6 +1718,10 @@ def main():
                          Telegram(cfg["telegram_token"]), forcar=max(1, min(n, 20)))
         salvar_estado(estado, cfg)
         print(f"✅ {enviados} produtos enviados.")
+    elif cmd == "ciclo":
+        rodar_ciclo_unico()
+    elif cmd in ("descobrir-chat", "descobrir_chat", "descobrirchat"):
+        descobrir_chat()
     elif cmd == "simular":
         simular()
     elif cmd == "logs":

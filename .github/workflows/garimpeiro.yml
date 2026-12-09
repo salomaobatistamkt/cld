@@ -1,0 +1,83 @@
+# Garimpeiro Shopee -> Telegram, rodando na nuvem do GitHub (gratis).
+# Roda de hora em hora das 8h as 22h (Brasilia), sem precisar de celular ligado.
+# Chaves ficam em: Settings > Secrets and variables > Actions
+#   SHOPEE_APP_ID, SHOPEE_SECRET, TELEGRAM_TOKEN, TELEGRAM_ADMIN, TELEGRAM_DESTINO
+# Opcional em "Variables": PRODUTOS_POR_DIA (padrao 15), PALAVRAS_CHAVE (separadas por virgula)
+name: Garimpeiro Shopee
+
+on:
+  schedule:
+    - cron: "7 11-23 * * *"   # 8h07 ate 20h07 em Brasilia (UTC-3)
+    - cron: "7 0,1 * * *"     # 21h07 e 22h07 (resumo do dia)
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "O que fazer"
+        type: choice
+        default: ciclo
+        options:
+          - ciclo
+          - agora
+          - diagnostico
+          - descobrir-chat
+      quantidade:
+        description: "Quantos produtos (so para 'agora')"
+        default: "3"
+
+concurrency:
+  group: garimpeiro
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # para o agendamento nao ser desligado por inatividade
+
+jobs:
+  garimpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TZ: America/Sao_Paulo
+      GARIMPEIRO_SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+      GARIMPEIRO_SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+      GARIMPEIRO_TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      GARIMPEIRO_TELEGRAM_ADMIN: ${{ secrets.TELEGRAM_ADMIN }}
+      GARIMPEIRO_TELEGRAM_DESTINO: ${{ secrets.TELEGRAM_DESTINO }}
+      GARIMPEIRO_PRODUTOS_POR_DIA: ${{ vars.PRODUTOS_POR_DIA }}
+      GARIMPEIRO_PALAVRAS_CHAVE: ${{ vars.PALAVRAS_CHAVE }}
+      GARIMPEIRO_INTERVALO_MINUTOS: "60"
+      GARIMPEIRO_USAR_IA: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Recuperar historico (para nao repetir produtos)
+        uses: actions/cache/restore@v4
+        with:
+          path: shopee-bot/dados
+          key: garimpeiro-dados-${{ github.run_id }}
+          restore-keys: garimpeiro-dados-
+
+      - name: Garimpar e enviar
+        working-directory: shopee-bot
+        env:
+          ACAO: ${{ inputs.acao || 'ciclo' }}
+          QTD: ${{ inputs.quantidade || '3' }}
+        run: |
+          if [ "$ACAO" = "agora" ]; then
+            python3 bot.py agora "$QTD"
+          else
+            python3 bot.py "$ACAO"
+          fi
+
+      - name: Guardar historico
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: shopee-bot/dados
+          key: garimpeiro-dados-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Manter o agendamento ativo
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/garimpeiro.yml/enable" || true

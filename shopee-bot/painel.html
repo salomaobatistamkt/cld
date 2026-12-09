@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garimpeiro Shopee</title>
+<meta name="claude:search" content="Painel de montagem de um robô que garimpa ofertas da Shopee todos os dias e publica foto, preço e link de afiliado num canal do Telegram. Mostra o mapa da estrutura como uma linha de estações, uma lista de passos para marcar, um exemplo da postagem no canal e os comandos. Parecido com um guia de instalação ou mapa de metrô.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday how-to, direct and confident
+   IDEA a transit line map: the offer travels from Shopee to your channel, station by station
+   PICTURE bold route Shopee → GitHub → filtro → canal, with the day's 15 departures on an hourly track
+   COLOUR Shopee orange leads, Telegram blue supports, ink on white; night is deep blue-black
+   TYPE Plus Jakarta Sans 800 titles + 400 text
+   LAYOUT title over full-width route map; then checklist beside phone mock-up; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1218);--ink:light-dark(#15181d,#eef1f5);--mute:light-dark(#5b6470,#9aa4b2);--or:#ee4d2d;--bl:#229ed9;--soft:light-dark(#fff3ef,#22150f);--line:light-dark(#e6e8ec,#263040);--card:light-dark(#f6f8fa,#161c25)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 16px}
+.lead{font-size:17px;color:var(--mute);max-width:62ch;margin:0}
+.top{background:var(--or);color:#fff}
+.top .lead{color:#ffe9e2}
+.fig{position:relative;min-height:300px;margin-top:28px;background:color-mix(in srgb,#000 10%,var(--or));border-radius:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.step.done{opacity:.6}
+.step input{width:28px;height:28px;margin:4px 0 0 6px;accent-color:var(--or);cursor:pointer}
+.step h3{margin:0 0 4px;font-size:18px}
+.step p{margin:0 0 6px;color:var(--mute)}
+.step ul{margin:6px 0 0;padding-left:18px}
+.step li{margin:2px 0}
+code{background:light-dark(#eef1f4,#232c38);padding:1px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+a{color:var(--bl);font-weight:600}
+.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0 18px}
+.bar>i{display:block;height:100%;background:var(--or);width:0;transition:width .3s}
+.phone{position:sticky;top:20px;background:#17212b;border-radius:28px;padding:14px;box-shadow:0 0 0 2px #2b3a4a inset}
+.chan{display:flex;gap:10px;align-items:center;color:#fff;padding:6px 8px 12px;border-bottom:1px solid #243140}
+.av{width:38px;height:38px;border-radius:50%;background:var(--or);display:grid;place-items:center;font-weight:800;color:#fff}
+.chan small{display:block;color:#8fa3b6}
+.msg{background:#182533;border-radius:14px;margin-top:12px;overflow:hidden;color:#e9eef3;font-size:15px}
+.ph{height:190px;display:block;width:100%}
+.msg .tx{padding:10px 12px 12px}
+.msg b{color:#fff}
+.msg .lk{color:#6ab3f3;overflow-wrap:anywhere}
+.msg .tm{text-align:right;color:#7b8fa3;font-size:13px}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{white-space:nowrap;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.alt{background:var(--soft)}
+@media(max-width:860px){.grid,.cols{grid-template-columns:minmax(0,1fr)}.phone{position:static}}
+@media(max-width:600px){.fig{min-height:420px}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;white-space:normal}}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+<h1>Garimpeiro: as melhores ofertas da Shopee no seu canal, todo dia</h1>
+<p class="lead">De hora em hora, das 8h às 22h, um robô na nuvem do GitHub busca as ofertas, filtra as melhores e publica foto, preço e seu link de afiliado no seu canal do Telegram. São 15 por dia, sem celular ligado e sem custo.</p>
+<div class="fig" id="mapa" role="img" aria-label="Linha: Shopee, GitHub de hora em hora, filtro, canal do Telegram, você divulga"><svg id="svg"></svg></div>
+</div>
+</header>
+
+<section class="band">
+<div class="wrap grid">
+<div>
+<h2>Monte em 5 passos (uma vez só)</h2>
+<p class="lead">Marque conforme for fazendo; o progresso fica salvo neste navegador.</p>
+<div class="bar" aria-hidden="true"><i id="prog"></i></div>
+<ol class="steps" id="passos"></ol>
+</div>
+<aside>
+<div class="phone" aria-label="Exemplo de postagem no canal">
+<div class="chan"><div class="av">A</div><div><b>Achadinhos do Dia</b><small>canal · 1.248 inscritos</small></div></div>
+<div class="msg">
+<svg class="ph" viewBox="0 0 320 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<rect width="320" height="190" fill="#fbe9e3"/><ellipse cx="160" cy="168" rx="92" ry="10" fill="#e8cfc6"/>
+<rect x="108" y="58" width="104" height="106" rx="18" fill="#2b2f36"/><rect x="108" y="58" width="104" height="22" rx="11" fill="#3a3f48"/>
+<rect x="122" y="92" width="76" height="50" rx="8" fill="#1d2026"/><circle cx="185" cy="104" r="5" fill="#ee4d2d"/>
+<rect x="133" y="40" width="54" height="22" rx="6" fill="#3a3f48"/><rect x="112" y="64" width="6" height="94" rx="3" fill="#4a505b"/>
+<rect x="22" y="20" width="64" height="26" rx="13" fill="#ee4d2d"/><text x="54" y="38" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" font-family="Plus Jakarta Sans,sans-serif">-32%</text>
+</svg>
+<div class="tx">🛍️ <b>Fritadeira Air Fryer 4L Antiaderente</b><br><br>💰 <b>a partir de R$ 189,90</b> 🔥 32% OFF<br>⭐ 4,8 · 🛒 12,4 mil vendidos<br>🏷️ Comissão: 9% (≈ R$ 17,09)<br><br>👉 <span class="lk">https://s.shopee.com.br/AbC123</span><div class="tm">14:07</div></div>
+</div>
+</div>
+<p class="note">Exemplo ilustrativo do formato. A linha de comissão pode ser escondida num canal público.</p>
+</aside>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap cols">
+<div>
+<h2>Comandos no seu privado com o bot</h2>
+<table class="stack"><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody id="cmds"></tbody></table>
+<p class="note">Na nuvem, o comando é atendido na próxima rodada (até 1 hora). Para algo imediato: GitHub → Actions → Garimpeiro Shopee → Run workflow → <code>agora</code>.</p>
+</div>
+<div>
+<h2>Falhas previstas e o que o robô faz</h2>
+<table class="stack"><thead><tr><th>Se acontecer</th><th>Ele faz sozinho</th></tr></thead><tbody id="falhas"></tbody></table>
+</div>
+</div>
+</section>
+
+<script>
+{
+const R="https://github.com/salomaobatistamkt/cld";
+const passos=[
+["Acesso à API da Shopee","O único passo que depende da Shopee: a liberação é manual e pode levar alguns dias.",[`Entre em <a href="https://affiliate.shopee.com.br">affiliate.shopee.com.br</a> → menu <b>Open API</b>`,"Solicite o acesso; quando liberar, copie o <b>App ID</b> e o <b>Secret</b>"]],
+["Criar o robô no Telegram","Leva 1 minuto.",["Abra o <b>@BotFather</b> → <code>/newbot</code> → escolha nome e usuário (termina em <code>bot</code>)","Copie o <b>token</b> e mande <code>/start</code> para o seu robô novo"]],
+["Criar o canal das ofertas","É ali que os produtos vão cair.",["Telegram → <b>Novo canal</b> → nome (ex.: Achadinhos do Dia) → <b>Público</b> com um @","No canal: <b>Administradores → Adicionar</b> → seu robô, com permissão de <b>publicar</b>"]],
+["Colocar as chaves no GitHub","Ficam guardadas em segredo; ninguém vê depois.",[`Abra <a href="${R}/settings/secrets/actions">Settings → Secrets → Actions</a> → <b>New repository secret</b>`,"Crie: <code>SHOPEE_APP_ID</code>, <code>SHOPEE_SECRET</code>, <code>TELEGRAM_TOKEN</code>, <code>TELEGRAM_DESTINO</code> (o @ do canal)",`Para o <code>TELEGRAM_ADMIN</code>: <a href="${R}/actions/workflows/garimpeiro.yml">Actions → Garimpeiro Shopee</a> → Run workflow → <code>descobrir-chat</code>, e copie o número marcado <i>TELEGRAM_ADMIN</i>`]],
+["Ligar e testar","Depois disso, roda sozinho todo dia.",[`<a href="${R}/actions/workflows/garimpeiro.yml">Run workflow</a> → <code>diagnostico</code>: o relatório chega no seu privado`,"Run workflow → <code>agora</code> com 3: as primeiras ofertas aparecem no canal","Pronto: de hora em hora ele publica até completar 15 por dia e manda o resumo às 22h"]]
+];
+const K="garimpeiro-passos";
+let feito={};try{feito=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}
+const lista=document.getElementById("passos"),prog=document.getElementById("prog");
+const render=()=>{lista.innerHTML=passos.map((p,i)=>`<li class="step${feito[i]?" done":""}"><input type="checkbox" id="p${i}" ${feito[i]?"checked":""} aria-label="Concluído: ${p[0]}"><div><h3>${i+1}. ${p[0]}</h3><p>${p[1]}</p><ul>${p[2].map(x=>`<li>${x}</li>`).join("")}</ul></div></li>`).join("");prog.style.width=(Object.values(feito).filter(Boolean).length/passos.length*100)+"%"};
+lista.addEventListener("change",e=>{const i=e.target.id.slice(1);feito[i]=e.target.checked;try{localStorage.setItem(K,JSON.stringify(feito))}catch(_){}render()});
+render();
+const cmds=[["/status","quantos foram hoje, último envio e último problema"],["/agora 3","publica 3 ofertas a mais"],["/buscar air fryer","garimpa um termo específico"],["/addnicho pet","adiciona um nicho à busca diária"],["/delnicho pet","remove um nicho"],["/meta 20","muda a quantidade por dia"],["/pausar · /retomar","para e volta a publicar"]];
+document.getElementById("cmds").innerHTML=cmds.map(c=>`<tr><td data-l="Comando"><code>${c[0]}</code></td><td data-l="O que faz">${c[1]}</td></tr>`).join("");
+const falhas=[["Shopee limita as consultas","espera e tenta de novo; reaproveita a lista por 6h"],["Chave errada ou acesso ainda não liberado","alerta no seu privado explicando o que corrigir"],["Telegram não puxa a foto","baixa a imagem e envia o arquivo; em último caso, texto com prévia"],["Poucas ofertas boas no dia","afrouxa o filtro em 2 níveis e avisa"],["Produto repetido ou loja dominando","não repete por 30 dias; no máximo 2 por loja ao dia"],["Uma rodada falhou","a meta é recalculada e a próxima hora recupera"],["GitHub parado por inatividade","o próprio robô reativa o agendamento a cada rodada"]];
+document.getElementById("falhas").innerHTML=falhas.map(f=>`<tr><td data-l="Se acontecer">${f[0]}</td><td data-l="Ele faz">${f[1]}</td></tr>`).join("");
+
+const s=document.getElementById("svg");
+const est=[["Shopee","API de afiliados"],["GitHub","roda de hora em hora"],["Filtro","comissão, vendas, nota"],["Seu canal","foto + link"],["Você","divulga e ganha"]];
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight,v=W<560;let o="";
+const m=v?{x:W*.22,y0:36,y1:H*.62}:{x0:60,x1:W-60,y:H*.38};
+const pts=est.map((_,i)=>v?[m.x,m.y0+(m.y1-m.y0)*i/4]:[m.x0+(m.x1-m.x0)*i/4,m.y]);
+o+=`<path d="M${pts.map(p=>p.join(",")).join(" L")}" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none"/>`;
+o+=`<path d="M${pts[2].join(",")} L${pts[4].join(",")}" stroke="#229ed9" stroke-width="10" stroke-linecap="round" fill="none"/>`;
+pts.forEach((p,i)=>{const r=i==0||i==4?17:13;o+=`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${i>=3?"#229ed9":"#fff"}" stroke="${i>=3?"#fff":"#c23a1e"}" stroke-width="5"/>`;
+const [t,sub]=est[i];o+=v?`<text x="${p[0]+28}" y="${p[1]-1}" font-size="17" font-weight="800" fill="#fff">${t}</text><text x="${p[0]+28}" y="${p[1]+17}" font-size="14" fill="#ffe1d8">${sub}</text>`:`<text x="${p[0]}" y="${p[1]-30}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">${t}</text><text x="${p[0]}" y="${p[1]+38}" text-anchor="middle" font-size="14" fill="#ffe1d8">${sub}</text>`});
+const ty=v?H-58:H-46,x0=v?24:60,x1=W-(v?24:60);
+o+=`<line x1="${x0}" y1="${ty}" x2="${x1}" y2="${ty}" stroke="#ffd0c4" stroke-width="2"/>`;
+for(let h=8;h<=22;h++){const x=x0+(x1-x0)*(h-8)/14;if(!v||h%2==0)o+=`<text x="${x}" y="${ty+24}" text-anchor="middle" font-size="13" fill="#ffe1d8">${h}h</text>`}
+for(let k=0;k<15;k++){const x=x0+(x1-x0)*(k+.5)/15;o+=`<rect x="${x-5}" y="${ty-18}" width="10" height="12" rx="3" fill="#fff"/>`}
+o+=`<text x="${x0}" y="${ty-28}" font-size="14" font-weight="600" fill="#fff">15 ofertas espalhadas ao longo do dia</text>`;
+s.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}
+</script>
+</body>
+</html>
